@@ -1,5 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
+using System;
+using Random = UnityEngine.Random;
 
 [RequireComponent(typeof(TacticalCharacter))]
 public class PassiveManager : MonoBehaviour
@@ -108,6 +110,7 @@ public class PassiveManager : MonoBehaviour
             else
                 Debug.LogWarning("[Necram] enragedSpell non assigné dans ClassData Necram !");
         }
+        NotifyPalierIfChanged();
     }
 
     // ── Interface Nymora générique (lue par GaugeHUDWidget) ──────────────
@@ -124,6 +127,20 @@ public class PassiveManager : MonoBehaviour
                                 : activePassive?.passiveType == PassiveType.Toxine  ? NecramPalier
                                 : GhostraPalier;
 
+    // ── Phase 4.1 — Cercle/Aura évolutif ────────────────────────────────
+    public event Action<int> OnPalierChanged;
+    private int _lastPalier = -1;
+
+    private void NotifyPalierIfChanged()
+    {
+        int current = NymoPalier;  // PROPERTY, pas méthode
+        if (current != _lastPalier)
+        {
+            _lastPalier = current;
+            OnPalierChanged?.Invoke(current);
+        }
+    }
+
     void Awake()
     {
         character = GetComponent<TacticalCharacter>();
@@ -137,6 +154,9 @@ public class PassiveManager : MonoBehaviour
 
         if (TurnManager.Instance != null)
             TurnManager.Instance.OnTurnEnd += HandleAnyTurnEnd;
+
+        // Pousse le palier initial (0) vers les abonnés (CharacterCircle, etc.)
+        NotifyPalierIfChanged();
     }
 
     void OnDestroy()
@@ -304,6 +324,7 @@ public class PassiveManager : MonoBehaviour
                     }
                 }
             }
+            NotifyPalierIfChanged();
             _ghostraDorsalThisSpell = false;
         }
 
@@ -337,6 +358,7 @@ public class PassiveManager : MonoBehaviour
                     Debug.Log($"[Soulrender] +{_soulrenderJauges - prev} jauge(s) — {_soulrenderJauges}/6 — Palier : {palierName}");
                 }
                 _soulrenderPendingDamage = 0;
+                NotifyPalierIfChanged();
             }
 
             // Déverrouillage Âme Lacérée à palier Enragé

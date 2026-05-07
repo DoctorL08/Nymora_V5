@@ -48,7 +48,7 @@ public class FloatingDamageText : MonoBehaviour
     // API PUBLIQUE
     // =========================================================
     public static void SpawnDamage(int amount, Vector3 worldPos) =>
-        Create($"-{amount}", ColorDamage, worldPos, OffsetDamage);
+        Create($"-{amount}", ResolveDamageColor(), worldPos, OffsetDamage);
 
     public static void SpawnHeal(int amount, Vector3 worldPos) =>
         Create($"+{amount}", ColorHeal, worldPos, OffsetHeal);
@@ -128,6 +128,13 @@ public class FloatingDamageText : MonoBehaviour
     // =========================================================
     // CRÉATION
     // =========================================================
+    static Color ResolveDamageColor()
+    {
+        if (CosmeticManager.Instance == null) return ColorDamage;
+        var data = CosmeticManager.Instance.GetEquippedData(CosmeticType.DamageTextColor);
+        return data != null ? data.ColorValue : ColorDamage;
+    }
+
     static void Create(string text, Color color, Vector3 worldPos, float offsetY, float fontSize = FontSize)
     {
         float jitter = Random.Range(-0.25f, 0.25f);

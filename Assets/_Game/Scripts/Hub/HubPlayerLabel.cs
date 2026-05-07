@@ -26,9 +26,13 @@ public class HubPlayerLabel : MonoBehaviour
     static readonly Color LabelText = new Color(0.95f, 0.87f, 0.60f, 1f);
 
     // ── Refs ─────────────────────────────────────────────────────────────
-    Camera        _cam;
-    Canvas        _canvas;
-    RectTransform _root;
+    Camera             _cam;
+    Canvas             _canvas;
+    RectTransform      _root;
+    TextMeshProUGUI    _nameTmp;
+    TextMeshProUGUI    _titleTmp;
+    string             _baseName;
+    bool               _isLocalLabel;
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
@@ -37,6 +41,18 @@ public class HubPlayerLabel : MonoBehaviour
         _cam    = Camera.main;
         _canvas = FindObjectOfType<Canvas>();
         if (_canvas != null) CreateLabel();
+    }
+
+    void OnEnable()
+    {
+        ClanManager.OnClanChanged       += OnClanChanged;
+        CosmeticManager.OnCosmeticChanged += OnCosmeticChanged;
+    }
+
+    void OnDisable()
+    {
+        ClanManager.OnClanChanged       -= OnClanChanged;
+        CosmeticManager.OnCosmeticChanged -= OnCosmeticChanged;
     }
 
     void Update()
@@ -69,23 +85,26 @@ public class HubPlayerLabel : MonoBehaviour
         string name;
         if (pv != null && !pv.IsMine)
         {
+            _isLocalLabel = false;
             name = pv.Owner?.NickName ?? "";
             if (string.IsNullOrEmpty(name)) name = fallbackName;
         }
         else
         {
+            _isLocalLabel = true;
             name = AccountManager.Instance != null && AccountManager.Instance.IsLoggedIn
                 ? AccountManager.Instance.CurrentAccount.displayName
                 : string.IsNullOrEmpty(PhotonNetwork.NickName)
                     ? fallbackName
                     : PhotonNetwork.NickName;
         }
+        _baseName = name;
 
         var go = new GameObject("PlayerNameLabel", typeof(RectTransform));
         go.transform.SetParent(_canvas.transform, false);
 
         _root           = (RectTransform)go.transform;
-        _root.sizeDelta = new Vector2(130f, 20f);
+        _root.sizeDelta = new Vector2(140f, 32f);
         _root.pivot     = new Vector2(0.5f, 0f);
         go.SetActive(false);    // caché au départ — visible au survol uniquement
 
@@ -94,25 +113,91 @@ public class HubPlayerLabel : MonoBehaviour
         var tGo = new GameObject("T", typeof(RectTransform));
         tGo.transform.SetParent(go.transform, false);
         var tRt = (RectTransform)tGo.transform;
-        tRt.anchorMin = Vector2.zero;
-        tRt.anchorMax = Vector2.one;
-        tRt.offsetMin = new Vector2(4f, 1f);
+        tRt.anchorMin = new Vector2(0f, 0.5f);
+        tRt.anchorMax = new Vector2(1f, 1f);
+        tRt.offsetMin = new Vector2(4f, 0f);
         tRt.offsetMax = new Vector2(-4f, -1f);
 
-        var tmp = tGo.AddComponent<TextMeshProUGUI>();
-        tmp.text          = name;
-        tmp.fontSize      = 10.5f;
-        tmp.color         = LabelText;
-        tmp.alignment     = TextAlignmentOptions.Center;
-        tmp.fontStyle     = FontStyles.Bold;
-        tmp.raycastTarget = false;
+        _nameTmp               = tGo.AddComponent<TextMeshProUGUI>();
+        _nameTmp.fontSize      = 10.5f;
+        _nameTmp.color         = LabelText;
+        _nameTmp.alignment     = TextAlignmentOptions.Center;
+        _nameTmp.fontStyle     = FontStyles.Bold;
+        _nameTmp.raycastTarget = false;
+
+        var sGo = new GameObject("Sub", typeof(RectTransform));
+        sGo.transform.SetParent(go.transform, false);
+        var sRt = (RectTransform)sGo.transform;
+        sRt.anchorMin = new Vector2(0f, 0f);
+        sRt.anchorMax = new Vector2(1f, 0.5f);
+        sRt.offsetMin = new Vector2(4f, 1f);
+        sRt.offsetMax = new Vector2(-4f, 0f);
+
+        _titleTmp               = sGo.AddComponent<TextMeshProUGUI>();
+        _titleTmp.fontSize      = 8f;
+        _titleTmp.color         = LabelText;
+        _titleTmp.alignment     = TextAlignmentOptions.Center;
+        _titleTmp.fontStyle     = FontStyles.Italic;
+        _titleTmp.raycastTarget = false;
+        _titleTmp.gameObject.SetActive(false);
+
+        RefreshLabel();
     }
 
     /// <summary>Met à jour le nom affiché (utile si le NickName change après Start).</summary>
     public void SetName(string name)
     {
-        if (_root == null) return;
-        var tmp = _root.GetComponentInChildren<TextMeshProUGUI>();
-        if (tmp != null) tmp.text = name;
+        _baseName = name;
+        RefreshLabel();
+    }
+
+    // ── Composition + cosmétiques ─────────────────────────────────────────
+
+    void RefreshLabel()
+    {
+        if (_nameTmp == null) return;
+
+        string displayName = _baseName;
+
+        // Tag clan : appliqué seulement sur le label local en V0 mock.
+        if (_isLocalLabel
+            && ClanManager.Instance != null
+            && ClanManager.Instance.GetClan() != null)
+        {
+            var clan = ClanManager.Instance.GetClan();
+            if (clan != null && !string.IsNullOrEmpty(clan.tag))
+                displayName = $"[{clan.tag}] {_baseName}";
+        }
+        _nameTmp.text = displayName;
+
+        // Titre : appliqué seulement sur le label local en V0 mock.
+        string title = "";
+        if (_isLocalLabel && CosmeticManager.Instance != null)
+        {
+            var data = CosmeticManager.Instance.GetEquippedData(CosmeticType.Title);
+            if (data != null && !string.IsNullOrEmpty(data.TextValue))
+                title = data.TextValue;
+        }
+
+        if (string.IsNullOrEmpty(title))
+        {
+            _titleTmp.text = "";
+            _titleTmp.gameObject.SetActive(false);
+        }
+        else
+        {
+            _titleTmp.text = title;
+            _titleTmp.gameObject.SetActive(true);
+        }
+    }
+
+    void OnClanChanged(ClanData _)
+    {
+        if (_isLocalLabel) RefreshLabel();
+    }
+
+    void OnCosmeticChanged(CosmeticType type, string _)
+    {
+        if (_isLocalLabel && type == CosmeticType.Title) RefreshLabel();
     }
 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
 using System;
@@ -143,6 +144,11 @@ public class CombatInitializer : MonoBehaviour
     private bool playerPlaced = false;
     private bool netPlacement0Done = false;
     private bool netPlacement1Done = false;
+
+    // Phase 5.1 — Marque la fin de combat comme un forfait pour différencier
+    // l'XP attribuée au perdant (ForfeitXP vs DefeatXP). Activé par OnNetworkForfeit
+    // / LocalForfeit avant ForceEndCombat ; lu dans OnCombatEnd.
+    private bool _combatEndedByForfeit = false;
 
     bool IsNetworkDuel =>
         combatMode != CombatMode.Training &&       // Training = toujours vs IA
@@ -306,6 +312,50 @@ public class CombatInitializer : MonoBehaviour
         // L'ArenaGenerator a generateOnStart = true, donc la map est prête en Start()
         // (ArenaGenerator s'exécute en ordre -5, avant CombatInitializer)
         StartCoroutine(InitSequence());
+
+        // Phase 5.2 — Publie notre MMR local dans nos CustomProperties Photon dès l'entrée
+        // en scène de combat, afin que l'adversaire puisse le lire en fin de match (Elo).
+        // No-op en Training ou hors room. Idempotent.
+        PublishLocalMMRToPhoton();
+    }
+
+    /// <summary>
+    /// Phase 5.2 — Publie le MMR du joueur local dans les CustomProperties Photon
+    /// (clé "mmr") afin que l'adversaire puisse le lire en fin de combat pour le calcul Elo.
+    /// No-op si Training, hors room, ou MMRManager absent. Suit le même pattern que la
+    /// publication "classId" (cf. HubMatchmaker / HubManager).
+    /// </summary>
+    void PublishLocalMMRToPhoton()
+    {
+        if (!IsNetworkDuel) return;
+        if (!PhotonNetwork.InRoom) return;
+        if (MMRManager.Instance == null) return;
+
+        var props = new ExitGames.Client.Photon.Hashtable { { "mmr", MMRManager.Instance.GetMMR() } };
+        PhotonNetwork.LocalPlayer.SetCustomProperties(props);
+        Debug.Log($"[Phase5.2] MMR local publié dans Photon CustomProperties : {MMRManager.Instance.GetMMR()}.");
+    }
+
+    /// <summary>
+    /// Phase 5.2 — Lit le MMR de l'adversaire depuis ses CustomProperties Photon
+    /// (clé "mmr"). Retourne 1000 (valeur Elo neutre) si introuvable, hors room,
+    /// ou en Training.
+    /// </summary>
+    int ReadOpponentMMRFromPhoton()
+    {
+        if (!IsNetworkDuel) return 1000;
+        if (!PhotonNetwork.InRoom) return 1000;
+
+        foreach (var p in PhotonNetwork.PlayerListOthers)
+        {
+            if (p.CustomProperties != null
+                && p.CustomProperties.TryGetValue("mmr", out object val)
+                && val is int mmrInt)
+            {
+                return mmrInt;
+            }
+        }
+        return 1000;
     }
 
     IEnumerator InitSequence()
@@ -376,8 +426,44 @@ public class CombatInitializer : MonoBehaviour
 
         ApplyRandomSpellDecksIfConfigured();
 
+        // ── Phase 4.3 : Sélection de difficulté IA (mode Training uniquement) ──
+        yield return StartCoroutine(WaitForTrainingDifficultySelection());
+
+        // ── Phase 4.3 : Configuration de l'IA (mode Training) ──
+        ConfigureOpponentAI();
+
         // ── Phase 3 : Lancement du combat ───────────────────
         StartCombat();
+    }
+
+    /// <summary>
+    /// Phase 4.3 — En mode Training, spawn (si nécessaire) le TrainingMenuUI
+    /// puis attend que l'utilisateur clique sur "Lancer le combat" avant de continuer.
+    /// En mode Ranked1v1 : ne fait rien.
+    /// </summary>
+    IEnumerator WaitForTrainingDifficultySelection()
+    {
+        if (combatMode != CombatMode.Training) yield break;
+
+        // S'assurer qu'un TrainingMenuUI existe dans la scène ; sinon en créer un.
+        var existing = FindFirstObjectByType<TrainingMenuUI>(FindObjectsInactive.Include);
+        if (existing == null)
+        {
+            var go = new GameObject("TrainingMenuUI_Auto");
+            go.AddComponent<TrainingMenuUI>();
+            Debug.Log("[CombatInitializer] TrainingMenuUI spawné automatiquement (mode Training).");
+        }
+
+        // Attendre le clic "Lancer le combat" via l'event statique.
+        bool started = false;
+        System.Action handler = () => { started = true; };
+        TrainingMenuUI.OnStartCombatRequested += handler;
+
+        Debug.Log("[CombatInitializer] En attente de la sélection de difficulté (Training)...");
+        while (!started) yield return null;
+
+        TrainingMenuUI.OnStartCombatRequested -= handler;
+        Debug.Log($"[CombatInitializer] Difficulté choisie : {TrainingMenuUI.SelectedDifficulty}");
     }
 
     /// <summary>
@@ -564,6 +650,33 @@ public class CombatInitializer : MonoBehaviour
     }
 
     // =========================================================
+    // PHASE 4.3 — CONFIGURATION IA (Training)
+    // =========================================================
+
+    /// <summary>
+    /// En mode Training, configure OpponentAI avec la classe et la difficulté sélectionnées.
+    /// Doit être appelé après ApplyRandomSpellDecksIfConfigured et avant StartCombat.
+    /// </summary>
+    void ConfigureOpponentAI()
+    {
+        if (IsNetworkDuel) return;               // Pas d'IA en duel réseau
+        if (opponent == null) return;
+
+        var aiComponent = opponent.GetComponent<OpponentAI>();
+        if (aiComponent == null) return;
+
+        // Classe : depuis opponentClass si assignée, sinon Soulrender par défaut
+        NymoraClassId resolvedClass = opponentClass != null
+            ? opponentClass.classId
+            : NymoraClassId.Soulrender;
+
+        aiComponent.SetClassId(resolvedClass);
+        aiComponent.SetDifficulty(TrainingMenuUI.SelectedDifficulty);
+
+        Debug.Log($"[CombatInitializer] IA configurée : classe={resolvedClass}, difficulté={TrainingMenuUI.SelectedDifficulty}");
+    }
+
+    // =========================================================
     // PHASE 3 — DÉMARRAGE DU COMBAT
     // =========================================================
     void StartCombat()
@@ -616,9 +729,132 @@ public class CombatInitializer : MonoBehaviour
         if (victoryPanel != null) victoryPanel.SetActive(playerWon);
         if (defeatPanel  != null) defeatPanel.SetActive(!playerWon && winnerTeamId != -1);
 
+        AwardRankedXP(playerWon);
+        AwardRankedMMR(playerWon);
+        RecordRankedStats(playerWon);
+        AwardRankedNymos(playerWon);
+
         // Bouton "Retour au Hub" — affiché seulement si HubManager est présent (joueur venu du hub)
         if (HubManager.Instance != null)
             ShowReturnToHubButton();
+    }
+
+    /// <summary>
+    /// Phase 5.1 — Attribue de l'XP de classe au joueur local en fin de combat Ranked.
+    /// No-op hors scène "Ranked1v1" (Training, Hub, etc.). Le forfait n'est compté que
+    /// pour le perdant : le joueur qui gagne par abandon adverse reçoit l'XP victoire normale.
+    /// Idempotent par construction : OnCombatEnd se désabonne lui-même avant cet appel.
+    /// </summary>
+    void AwardRankedXP(bool playerWon)
+    {
+        if (SceneManager.GetActiveScene().name != "Ranked1v1") return;
+
+        if (ClassProgressionManager.Instance == null)
+        {
+            Debug.LogWarning("[Phase5.1] ClassProgressionManager absent — XP non attribuée.");
+            return;
+        }
+
+        var localClass = HubManager.Instance?.SelectedClass;
+        if (localClass == null)
+        {
+            Debug.LogWarning("[Phase5.1] Classe locale introuvable (HubManager.SelectedClass null) — XP non attribuée.");
+            return;
+        }
+
+        bool isVictory = playerWon;
+        bool isForfeit = _combatEndedByForfeit && !playerWon;
+        int turnCount = TurnManager.Instance != null ? TurnManager.Instance.RoundNumber : 0;
+
+        int xpGained = XPRewardCalculator.Calculate(isVictory, isForfeit, turnCount);
+        NymoraClassId localClassId = localClass.classId;
+        ClassProgressionManager.Instance.AddXP(localClassId, xpGained);
+        Debug.Log($"[Phase5.1] {localClassId} +{xpGained} XP (Victory={isVictory}, Forfeit={isForfeit}, Turns={turnCount}).");
+    }
+
+    /// <summary>
+    /// Phase 5.2 — Applique le delta MMR Elo au joueur local en fin de combat Ranked réseau.
+    /// No-op hors scène "Ranked1v1" ou si <see cref="IsNetworkDuel"/> est false (pas de MMR vs IA).
+    /// Le forfait n'est PAS un cas spécial pour le MMR : le forfaiteur perd selon Elo standard,
+    /// l'adversaire gagne selon Elo standard (cohérent avec le ranking compétitif). Chaque client
+    /// met à jour SON PROPRE MMR (pas de RPC). Idempotent par construction : OnCombatEnd se
+    /// désabonne lui-même avant cet appel.
+    /// </summary>
+    void AwardRankedMMR(bool playerWon)
+    {
+        if (SceneManager.GetActiveScene().name != "Ranked1v1") return;
+        if (!IsNetworkDuel) return; // Pas de MMR contre l'IA Training.
+
+        if (MMRManager.Instance == null)
+        {
+            Debug.LogWarning("[Phase5.2] MMRManager absent — MMR non mis à jour.");
+            return;
+        }
+
+        int playerMMR   = MMRManager.Instance.GetMMR();
+        int opponentMMR = ReadOpponentMMRFromPhoton();
+        int delta       = MMRSystem.CalculateGain(playerMMR, opponentMMR, playerWon);
+
+        MMRManager.Instance.ApplyMMRDelta(delta);
+        Debug.Log($"[Phase5.2] MMR {playerMMR} → {playerMMR + delta} (Δ{delta:+0;-0;0}) vs adversaire {opponentMMR}, victoire={playerWon}.");
+    }
+
+    /// <summary>
+    /// Phase 5.3 — Met à jour les stats globales du compte (totalGames, wins, forfeits) en fin
+    /// de combat Ranked. Tracke aussi les victoires par classe via AchievementManager pour
+    /// l'achievement Polyvalence, puis re-évalue tous les achievements.
+    /// No-op hors scène "Ranked1v1" ou si aucun compte n'est connecté.
+    /// </summary>
+    void RecordRankedStats(bool playerWon)
+    {
+        if (SceneManager.GetActiveScene().name != "Ranked1v1") return;
+
+        var account = AccountManager.Instance?.CurrentAccount;
+        if (account == null)
+        {
+            Debug.LogWarning("[Phase5.3] Aucun compte connecté — stats Ranked non enregistrées.");
+            return;
+        }
+
+        account.totalGames += 1;
+        if (playerWon) account.wins += 1;
+        if (_combatEndedByForfeit && !playerWon) account.forfeits += 1;
+        AccountManager.Instance.SaveCurrentAccount();
+
+        if (playerWon)
+        {
+            var localClass = HubManager.Instance?.SelectedClass;
+            if (localClass != null && AchievementManager.Instance != null)
+                AchievementManager.Instance.IncrementWinForClass(localClass.classId);
+        }
+
+        if (AchievementManager.Instance != null)
+            AchievementManager.Instance.EvaluateAll();
+
+        Debug.Log($"[Phase5.3] Stats mises à jour : {account.wins}V/{account.Losses}D — totalGames={account.totalGames}, forfeits={account.forfeits}.");
+    }
+
+    /// <summary>
+    /// Phase 5.4 — Attribue des Nymos au joueur local en fin de combat Ranked.
+    /// No-op hors scène "Ranked1v1" (Training, Hub, etc.) ou si le manager est absent.
+    /// Idempotent par construction : OnCombatEnd se désabonne lui-même avant cet appel.
+    /// </summary>
+    void AwardRankedNymos(bool playerWon)
+    {
+        if (SceneManager.GetActiveScene().name != "Ranked1v1") return;
+
+        if (NymoManager.Instance == null)
+        {
+            Debug.LogWarning("[Phase5.4] NymoManager absent — Nymos non attribués.");
+            return;
+        }
+
+        bool isForfeit = _combatEndedByForfeit && !playerWon;
+        int turnCount = TurnManager.Instance != null ? TurnManager.Instance.RoundNumber : 0;
+        int nymosGained = NymoRewardCalculator.Calculate(playerWon, isForfeit, turnCount);
+
+        NymoManager.Instance.AddNymos(nymosGained);
+        Debug.Log($"[Phase5.4] +{nymosGained} Ñ (Victory={playerWon}, Forfeit={isForfeit}, Turns={turnCount}).");
     }
 
     /// <summary>
@@ -631,8 +867,18 @@ public class CombatInitializer : MonoBehaviour
     {
         if (phase == CombatPhase.End) return;
         Debug.Log($"[CombatInitializer] Forfait réseau — équipe gagnante : {winnerTeamId}.");
+        _combatEndedByForfeit = true;
         if (TurnManager.Instance != null)
             TurnManager.Instance.ForceEndCombat(winnerTeamId);
+    }
+
+    /// <summary>
+    /// Phase 4.2 — Façade nommée pour un abandon en mode offline (Training).
+    /// Délègue à <see cref="OnNetworkForfeit"/> pour réutiliser le flux standard.
+    /// </summary>
+    public void LocalForfeit(int winnerTeamId)
+    {
+        OnNetworkForfeit(winnerTeamId);
     }
 
     void ShowReturnToHubButton()
@@ -738,6 +984,25 @@ public class CombatInitializer : MonoBehaviour
         {
             var pa = character.GetComponent<PlayerAnimator>();
             pa?.LoadCharacterAnimations(selectedClass.characterKey);
+        }
+
+        // Phase 4.1 — Spawn CharacterCircle (placeholder programmatique)
+        if (pm != null && pm.ownerClass != null)
+        {
+            var circleGO = new GameObject("CharacterCircle");
+            circleGO.transform.SetParent(character.transform, false);
+            circleGO.transform.localPosition = new Vector3(0f, 0f, 0.01f);
+
+            var sr = circleGO.AddComponent<SpriteRenderer>();
+            var charSr = character.GetComponentInChildren<SpriteRenderer>();
+            if (charSr != null)
+            {
+                sr.sortingLayerID = charSr.sortingLayerID;
+                sr.sortingOrder   = charSr.sortingOrder - 1;
+            }
+
+            var circle = circleGO.AddComponent<CharacterCircle>();
+            circle.Initialize(pm, pm.ownerClass.classId);
         }
     }
 

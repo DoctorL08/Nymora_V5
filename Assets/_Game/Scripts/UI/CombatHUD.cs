@@ -58,6 +58,9 @@ public class CombatHUD : MonoBehaviour
     [Header("Actions")]
     public Button endTurnButton;
 
+    [Header("Forfeit (Phase 4.2)")]
+    [SerializeField] private Button forfeitButton;
+
     // =========================================================
     // COULEURS
     // =========================================================
@@ -617,6 +620,7 @@ public class CombatHUD : MonoBehaviour
         EnsureTimerHostTopCenterAndHudSprites();
         WireHpStatic();
         WireEndTurnButton();
+        WireForfeitButton();
         ApplyImportantTypeface();
         if (TurnManager.Instance != null)
             TurnManager.Instance.OnTurnStart += OnTurnStart;
@@ -777,6 +781,107 @@ public class CombatHUD : MonoBehaviour
     }
 
 
+    void WireForfeitButton()
+    {
+        // Création procédurale si aucun bouton assigné dans le prefab.
+        // On le parente sur le même parent que endTurnButton pour hériter du Canvas/sortingOrder/raycast layer.
+        if (forfeitButton == null)
+        {
+            Transform parent = null;
+            if (endTurnButton != null) parent = endTurnButton.transform.parent;
+            if (parent == null)
+            {
+                var canvas = GetComponentInParent<Canvas>();
+                if (canvas == null) canvas = FindObjectOfType<Canvas>();
+                if (canvas != null) parent = canvas.transform;
+            }
+            if (parent != null)
+            {
+                var btnGo = new GameObject("ForfeitButton", typeof(RectTransform));
+                btnGo.transform.SetParent(parent, false);
+                btnGo.transform.SetAsLastSibling();
+
+                // Ancrage bas-gauche, juste à droite du ResourcesPanel (PA/PM) avec un gap de 10px.
+                // Fallback en cascade : ResourcesPanel → passiveWidget → marge fixe 280px.
+                var rt = (RectTransform)btnGo.transform;
+                rt.anchorMin = new Vector2(0f, 0f);
+                rt.anchorMax = new Vector2(0f, 0f);
+                rt.pivot     = new Vector2(0f, 0f);
+                rt.sizeDelta = new Vector2(120f, 40f);
+
+                const float gap = 10f;
+                Vector2 anchoredPos = new Vector2(280f, 16f);
+
+                var resourcesRt = _resourcesPanelRoot != null
+                    ? _resourcesPanelRoot.transform as RectTransform
+                    : null;
+                if (resourcesRt != null)
+                {
+                    anchoredPos = new Vector2(
+                        resourcesRt.anchoredPosition.x + resourcesRt.sizeDelta.x + gap,
+                        resourcesRt.anchoredPosition.y);
+                }
+                else if (passiveWidget != null)
+                {
+                    var pwRt = passiveWidget.transform as RectTransform;
+                    if (pwRt != null)
+                    {
+                        anchoredPos = new Vector2(
+                            pwRt.anchoredPosition.x + pwRt.sizeDelta.x + gap,
+                            pwRt.anchoredPosition.y);
+                    }
+                }
+                rt.anchoredPosition = anchoredPos;
+
+                var img = btnGo.AddComponent<Image>();
+                img.color = new Color(0.50f, 0.10f, 0.10f, 0.88f);
+                img.raycastTarget = true;
+
+                forfeitButton = btnGo.AddComponent<Button>();
+                forfeitButton.targetGraphic = img;
+                var cs = forfeitButton.colors;
+                cs.highlightedColor = new Color(0.70f, 0.15f, 0.15f, 1f);
+                cs.pressedColor     = new Color(0.35f, 0.07f, 0.07f, 1f);
+                forfeitButton.colors = cs;
+
+                var textGo = new GameObject("Text", typeof(RectTransform));
+                textGo.transform.SetParent(btnGo.transform, false);
+                var trt = (RectTransform)textGo.transform;
+                trt.anchorMin = Vector2.zero;
+                trt.anchorMax = Vector2.one;
+                trt.offsetMin = Vector2.zero;
+                trt.offsetMax = Vector2.zero;
+
+                var tmp = textGo.AddComponent<TMPro.TextMeshProUGUI>();
+                tmp.text      = "Abandonner";
+                tmp.fontSize  = 14f;
+                tmp.fontStyle = TMPro.FontStyles.Bold;
+                tmp.color     = new Color(1f, 0.75f, 0.75f, 1f);
+                tmp.alignment = TMPro.TextAlignmentOptions.Center;
+                tmp.raycastTarget = false;
+            }
+        }
+
+        if (forfeitButton != null)
+        {
+            forfeitButton.onClick.RemoveAllListeners();
+            forfeitButton.onClick.AddListener(() =>
+            {
+                Debug.Log("[CombatHUD] ForfeitButton clicked");
+                if (TurnManager.Instance != null && !TurnManager.Instance.IsCombatActive)
+                {
+                    Debug.Log("[CombatHUD] ForfeitButton ignored — combat inactive");
+                    return;
+                }
+                ForfeitConfirmDialog.Show();
+            });
+        }
+        else
+        {
+            Debug.LogWarning("[CombatHUD] WireForfeitButton: aucun parent trouvé pour créer le bouton.");
+        }
+    }
+
     /// <summary>Police Aseprite sur le libellé joueur (barre de vie), PA/PM et bouton fin de tour.</summary>
     void ApplyImportantTypeface()
     {
@@ -934,6 +1039,7 @@ public class CombatHUD : MonoBehaviour
         if (paText != null) paText.gameObject.SetActive(visible);
         if (pmText != null) pmText.gameObject.SetActive(visible);
         if (endTurnButton != null) endTurnButton.gameObject.SetActive(visible);
+        if (forfeitButton != null) forfeitButton.gameObject.SetActive(visible);
 
         if (visible)
         {

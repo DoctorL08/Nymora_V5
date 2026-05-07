@@ -56,6 +56,9 @@ public class HubHUD : MonoBehaviour
     TextMeshProUGUI _searchingLabel;
     Button          _cancelSearchBtn;
 
+    // ── Modal profil (Phase 5.0 — placeholder) ─────────────────────────
+    GameObject _profileModal;
+
     // ── Deck builder ─────────────────────────────────────────────────────
     GameObject        _deckModal;
     RectTransform     _deckScrollContent;
@@ -112,6 +115,76 @@ public class HubHUD : MonoBehaviour
     // ── Lifecycle ───────────────────────────────────────────────────────
     void Awake() => BuildAll();
 
+    void OnEnable()
+    {
+        ClassProgressionManager.OnProgressionChanged += HandleProgressionChanged;
+        MMRManager.OnMMRChanged  += HandleMMRChanged;
+        MMRManager.OnRankChanged += HandleRankChanged;
+        AchievementManager.OnAchievementUnlocked += HandleAchievementUnlocked;
+        NymoManager.OnNymosChanged += HandleNymosChanged;
+        ClanManager.OnClanChanged += HandleClanChanged;
+        ClanManager.OnClanLevelUp += HandleClanLevelUp;
+        CosmeticManager.OnCosmeticChanged += HandleCosmeticChanged;
+    }
+
+    void OnDisable()
+    {
+        ClassProgressionManager.OnProgressionChanged -= HandleProgressionChanged;
+        MMRManager.OnMMRChanged  -= HandleMMRChanged;
+        MMRManager.OnRankChanged -= HandleRankChanged;
+        AchievementManager.OnAchievementUnlocked -= HandleAchievementUnlocked;
+        NymoManager.OnNymosChanged -= HandleNymosChanged;
+        ClanManager.OnClanChanged -= HandleClanChanged;
+        ClanManager.OnClanLevelUp -= HandleClanLevelUp;
+        CosmeticManager.OnCosmeticChanged -= HandleCosmeticChanged;
+    }
+
+    void HandleProgressionChanged()
+    {
+        if (_profileModal != null && _profileModal.activeSelf)
+            RefreshProfileModal();
+    }
+
+    void HandleMMRChanged(int newMMR, int delta)
+    {
+        RefreshHubMMRBadge();
+        if (_profileModal != null && _profileModal.activeSelf) RefreshProfileModal();
+    }
+
+    void HandleRankChanged(MMRRank newRank)
+    {
+        RefreshHubMMRBadge();
+        if (_profileModal != null && _profileModal.activeSelf) RefreshProfileModal();
+    }
+
+    void HandleAchievementUnlocked(string achievementId)
+    {
+        if (_profileModal != null && _profileModal.activeSelf)
+            RefreshProfileModal();
+    }
+
+    void HandleNymosChanged(int newBalance, int delta)
+    {
+        RefreshHubNymosBadge();
+        if (_profileModal != null && _profileModal.activeSelf)
+            RefreshProfileModal();
+    }
+
+    void HandleClanChanged(ClanData clan)
+    {
+        if (_profileModal != null && _profileModal.activeSelf) RefreshProfileModal();
+    }
+
+    void HandleClanLevelUp(int newLevel)
+    {
+        AppendChat($"Votre clan vient d'atteindre le niveau {newLevel} !", AccentGold);
+    }
+
+    void HandleCosmeticChanged(CosmeticType type, string newId)
+    {
+        if (_profileModal != null && _profileModal.activeSelf) RefreshProfileModal();
+    }
+
     void BuildAll()
     {
         Canvas canvas = FindObjectOfType<Canvas>();
@@ -125,6 +198,9 @@ public class HubHUD : MonoBehaviour
         BuildNavBar(canvas);
         BuildArenaModal(canvas);
         BuildDeckModal(canvas);
+        BuildProfileModal(canvas);
+        BuildHubMMRBadge(canvas);
+        BuildHubNymosBadge(canvas);
     }
 
     // ════════════════════════════════════════════════════════════════════
@@ -304,7 +380,7 @@ public class HubHUD : MonoBehaviour
         const float OFFSET_X = -10f;
         const float OFFSET_Y = 8f;
 
-        int   btnCount = 5;
+        int   btnCount = 6;
         float totalW   = btnCount * BTN_W + (btnCount - 1) * SPACING + 2f * PAD_H;
 
         var bar   = MakeChild(canvas.gameObject, "HubNavBar");
@@ -324,13 +400,14 @@ public class HubHUD : MonoBehaviour
         hlg.childControlWidth      = true;
         hlg.childControlHeight     = true;
 
+        MakeNavBtn(bar, "Profil",     BTN_W, BTN_H, false, OpenProfileModal);
         MakeNavBtn(bar, "Classement", BTN_W, BTN_H, false,
             () => AppendChat("Classement — bientôt disponible.", TextGray));
         MakeNavBtn(bar, "Boutique",   BTN_W, BTN_H, false,
             () => AppendChat("Boutique — bientôt disponible.", TextGray));
         MakeNavBtn(bar, "Paramètres", BTN_W, BTN_H, false,
             () => AppendChat("Paramètres — bientôt disponible.", TextGray));
-        MakeNavBtn(bar, "Deck",       BTN_W, BTN_H, false, OpenDeckModal);
+        MakeNavBtn(bar, "Deck",       BTN_W, BTN_H, false, () => DeckBuilderUI.Show());
         MakeNavBtn(bar, "Arène",      BTN_W, BTN_H, true,  OpenArenaMenu);
     }
 
@@ -475,6 +552,1332 @@ public class HubHUD : MonoBehaviour
         _cancelSearchBtn.onClick.AddListener(OnCancelSearchClicked);
         var cancelLbl = MakeLabel(MakeChild(cancelGo, "Lbl"), "Annuler", 14f, TextGray);
         Stretch(RT(cancelLbl.gameObject));
+    }
+
+    // ════════════════════════════════════════════════════════════════════
+    // MODAL PROFIL  — refonte ergonomique avec onglets
+    // ════════════════════════════════════════════════════════════════════
+
+    enum ProfileTab { Overview, Stats, Achievements, Cosmetics, Clan }
+
+    // ── Header identité (réutilisés à chaque ouverture) ────────────────
+    TextMeshProUGUI _profilePseudoTmp;
+    TextMeshProUGUI _profileClassTmp;
+    Image           _profileAvatarImg;
+    TextMeshProUGUI _profileAvatarFallback;
+
+    // ── Barre d'onglets ────────────────────────────────────────────────
+    ProfileTab           _currentProfileTab = ProfileTab.Overview;
+    readonly Image[]     _profileTabBtnImages = new Image[5];
+    readonly TextMeshProUGUI[] _profileTabBtnLabels = new TextMeshProUGUI[5];
+    readonly GameObject[] _profileTabPanels = new GameObject[5];
+
+    // ── Onglet Overview ────────────────────────────────────────────────
+    TextMeshProUGUI _overviewLevelLabel;
+    Image           _overviewLevelFill;
+    TextMeshProUGUI _overviewMMRValue;
+    TextMeshProUGUI _overviewMMRSub;
+    TextMeshProUGUI _overviewNymosValue;
+    TextMeshProUGUI _overviewSuccessValue;
+    TextMeshProUGUI _overviewClanValue;
+    TextMeshProUGUI _overviewClanSub;
+
+    // ── Onglet Stats ───────────────────────────────────────────────────
+    GameObject       _statsListGo;
+    GameObject       _statsEmptyLabelGo;
+    TextMeshProUGUI  _statsTotalGamesValue;
+    TextMeshProUGUI  _statsWinsValue;
+    TextMeshProUGUI  _statsLossesValue;
+    TextMeshProUGUI  _statsRatioValue;
+    TextMeshProUGUI  _statsForfeitsValue;
+
+    // ── Onglet Achievements ────────────────────────────────────────────
+    RectTransform   _achievementsTabContent;
+
+    // ── Onglet Cosmetics ───────────────────────────────────────────────
+    CosmeticType    _cosmeticsActiveSubTab = CosmeticType.Title;
+    readonly Image[] _cosmeticsSubTabImages = new Image[3];
+    readonly TextMeshProUGUI[] _cosmeticsSubTabLabels = new TextMeshProUGUI[3];
+    RectTransform   _cosmeticsListContent;
+
+    // ── Onglet Clan ────────────────────────────────────────────────────
+    GameObject      _clanCreateSubPanel;
+    GameObject      _clanViewSubPanel;
+    TMP_InputField  _clanCreateNameField;
+    TMP_InputField  _clanCreateTagField;
+    TextMeshProUGUI _clanViewInfoTmp;
+    TextMeshProUGUI _clanViewMembersTmp;
+
+    // ── Hub MMR Badge ───────────────────────────────────────────────────
+    Image           _hubMMRBadgeImg;
+    TextMeshProUGUI _hubMMRBadgeTmp;
+
+    // ── Hub Nymos Badge ─────────────────────────────────────────────────
+    Image           _hubNymosBadgeImg;
+    TextMeshProUGUI _hubNymosBadgeTmp;
+
+    /// <summary>
+    /// Construit le squelette du modal Profil (overlay + panel 720x600 + header titre +
+    /// header identité + barre de 5 onglets + 5 panels d'onglets vides). Le contenu de
+    /// chaque onglet est rafraîchi à la volée par <see cref="RefreshActiveTab"/>.
+    /// </summary>
+    void BuildProfileModal(Canvas canvas)
+    {
+        const float PANEL_W   = 720f;
+        const float PANEL_H   = 600f;
+        const float TITLE_H   = 50f;
+        const float HEADER_H  = 110f;
+        const float TABBAR_H  = 44f;
+
+        _profileModal = MakeChild(canvas.gameObject, "ProfileModal");
+        Stretch(RT(_profileModal));
+        var overlayImg = _profileModal.AddComponent<Image>();
+        overlayImg.color = Overlay;
+        var overlayBtn = _profileModal.AddComponent<Button>();
+        overlayBtn.targetGraphic = overlayImg;
+        overlayBtn.onClick.AddListener(CloseProfileModal);
+        _profileModal.SetActive(false);
+
+        var panel   = MakeChild(_profileModal, "Panel");
+        var panelRt = RT(panel);
+        panelRt.anchorMin = panelRt.anchorMax = new Vector2(0.5f, 0.5f);
+        panelRt.pivot     = new Vector2(0.5f, 0.5f);
+        panelRt.sizeDelta = new Vector2(PANEL_W, PANEL_H);
+        panelRt.anchoredPosition = Vector2.zero;
+        panel.AddComponent<Image>().color = BgMedium;
+        panel.AddComponent<GraphicRaycaster>();
+
+        // ── Header titre + croix de fermeture ─────────────────────────
+        var titleArea = MakeChild(panel, "TitleArea");
+        var titleRt   = RT(titleArea);
+        titleRt.anchorMin = new Vector2(0f, 1f); titleRt.anchorMax = new Vector2(1f, 1f);
+        titleRt.pivot     = new Vector2(0.5f, 1f);
+        titleRt.sizeDelta = new Vector2(0f, TITLE_H);
+        titleRt.anchoredPosition = Vector2.zero;
+
+        var titleTmp = MakeLabel(MakeChild(titleArea, "Title"), "PROFIL", 22f, AccentGold);
+        titleTmp.fontStyle = FontStyles.Bold;
+        Stretch(RT(titleTmp.gameObject));
+
+        // Croix ✕ haut-droit
+        var closeGo  = MakeChild(panel, "CloseBtn");
+        var closeRt  = RT(closeGo);
+        closeRt.anchorMin = new Vector2(1f, 1f); closeRt.anchorMax = new Vector2(1f, 1f);
+        closeRt.pivot     = new Vector2(1f, 1f);
+        closeRt.sizeDelta = new Vector2(32f, 32f);
+        closeRt.anchoredPosition = new Vector2(-10f, -10f);
+        var closeImg = closeGo.AddComponent<Image>(); closeImg.color = BgDark;
+        var closeBtn = closeGo.AddComponent<Button>(); closeBtn.targetGraphic = closeImg;
+        ApplyColors(closeBtn, BgDark, NavBtnHov, NavBtnPrs);
+        closeBtn.onClick.AddListener(CloseProfileModal);
+        var closeLbl = MakeLabel(MakeChild(closeGo, "Lbl"), "✕", 18f, AccentGold);
+        closeLbl.fontStyle = FontStyles.Bold;
+        Stretch(RT(closeLbl.gameObject));
+
+        // Séparateur sous le titre
+        var sep   = MakeChild(panel, "TitleSep");
+        var sepRt = RT(sep);
+        sepRt.anchorMin = new Vector2(0f, 1f); sepRt.anchorMax = new Vector2(1f, 1f);
+        sepRt.pivot     = new Vector2(0.5f, 1f);
+        sepRt.sizeDelta = new Vector2(-24f, 1f);
+        sepRt.anchoredPosition = new Vector2(0f, -TITLE_H);
+        sep.AddComponent<Image>().color = AccentGold;
+
+        // ── Header identité (avatar + pseudo + classe) ────────────────
+        BuildProfileIdentityHeader(panel, TITLE_H, HEADER_H);
+
+        // ── Barre d'onglets ───────────────────────────────────────────
+        BuildProfileTabBar(panel, TITLE_H + HEADER_H, TABBAR_H);
+
+        // ── Container pour les 5 panels d'onglet ──────────────────────
+        float panelsTopOffset = TITLE_H + HEADER_H + TABBAR_H;
+        BuildProfileTabPanels(panel, panelsTopOffset);
+    }
+
+    /// <summary>
+    /// Header identité : avatar 80x80 à gauche, pseudo + classe préférée + niveau à droite.
+    /// </summary>
+    void BuildProfileIdentityHeader(GameObject panel, float topOffset, float height)
+    {
+        var header = MakeChild(panel, "IdentityHeader");
+        var hRt = RT(header);
+        hRt.anchorMin = new Vector2(0f, 1f); hRt.anchorMax = new Vector2(1f, 1f);
+        hRt.pivot     = new Vector2(0.5f, 1f);
+        hRt.sizeDelta = new Vector2(0f, height);
+        hRt.anchoredPosition = new Vector2(0f, -topOffset);
+
+        // Avatar 80x80 à gauche
+        var avatar = MakeChild(header, "Avatar");
+        var avRt = RT(avatar);
+        avRt.anchorMin = new Vector2(0f, 0.5f); avRt.anchorMax = new Vector2(0f, 0.5f);
+        avRt.pivot     = new Vector2(0f, 0.5f);
+        avRt.sizeDelta = new Vector2(80f, 80f);
+        avRt.anchoredPosition = new Vector2(20f, 0f);
+        avatar.AddComponent<Image>().color = BgDark;
+
+        var spriteGo = MakeChild(avatar, "Sprite");
+        var spRt = RT(spriteGo);
+        spRt.anchorMin = new Vector2(0.05f, 0.05f);
+        spRt.anchorMax = new Vector2(0.95f, 0.95f);
+        spRt.offsetMin = spRt.offsetMax = Vector2.zero;
+        _profileAvatarImg = spriteGo.AddComponent<Image>();
+        _profileAvatarImg.preserveAspect = true;
+        _profileAvatarImg.color = new Color(1f, 1f, 1f, 0f);
+
+        _profileAvatarFallback = MakeLabel(MakeChild(avatar, "EmojiFallback"), "?", 44f, AccentGold);
+        _profileAvatarFallback.alignment = TextAlignmentOptions.Center;
+        Stretch(RT(_profileAvatarFallback.gameObject));
+
+        // Bloc identité à droite
+        var info = MakeChild(header, "Info");
+        var iRt = RT(info);
+        iRt.anchorMin = new Vector2(0f, 0f); iRt.anchorMax = new Vector2(1f, 1f);
+        iRt.offsetMin = new Vector2(120f, 0f);
+        iRt.offsetMax = new Vector2(-20f, 0f);
+
+        _profilePseudoTmp = MakeLabel(MakeChild(info, "Pseudo"), "Joueur", 22f, TextWhite);
+        _profilePseudoTmp.fontStyle = FontStyles.Bold;
+        _profilePseudoTmp.alignment = TextAlignmentOptions.Left;
+        var pRt = RT(_profilePseudoTmp.gameObject);
+        pRt.anchorMin = new Vector2(0f, 1f); pRt.anchorMax = new Vector2(1f, 1f);
+        pRt.pivot     = new Vector2(0f, 1f);
+        pRt.sizeDelta = new Vector2(0f, 32f);
+        pRt.anchoredPosition = new Vector2(0f, -16f);
+
+        _profileClassTmp = MakeLabel(MakeChild(info, "ClassPref"),
+            "Classe préférée : —", 13f, TextGray);
+        _profileClassTmp.alignment = TextAlignmentOptions.Left;
+        var crRt = RT(_profileClassTmp.gameObject);
+        crRt.anchorMin = new Vector2(0f, 1f); crRt.anchorMax = new Vector2(1f, 1f);
+        crRt.pivot     = new Vector2(0f, 1f);
+        crRt.sizeDelta = new Vector2(0f, 22f);
+        crRt.anchoredPosition = new Vector2(0f, -54f);
+    }
+
+    /// <summary>
+    /// Barre horizontale de 5 onglets (Vue / Stats / Succès / Cosm. / Clan).
+    /// Stocke les images et labels de chaque bouton dans <see cref="_profileTabBtnImages"/>
+    /// et <see cref="_profileTabBtnLabels"/> pour pouvoir colorer l'onglet actif.
+    /// </summary>
+    void BuildProfileTabBar(GameObject panel, float topOffset, float height)
+    {
+        var bar = MakeChild(panel, "TabBar");
+        var bRt = RT(bar);
+        bRt.anchorMin = new Vector2(0f, 1f); bRt.anchorMax = new Vector2(1f, 1f);
+        bRt.pivot     = new Vector2(0.5f, 1f);
+        bRt.sizeDelta = new Vector2(0f, height);
+        bRt.anchoredPosition = new Vector2(0f, -topOffset);
+
+        var hlg = bar.AddComponent<HorizontalLayoutGroup>();
+        hlg.childAlignment      = TextAnchor.MiddleCenter;
+        hlg.spacing             = 4f;
+        hlg.padding             = new RectOffset(12, 12, 4, 4);
+        hlg.childControlWidth      = false;
+        hlg.childControlHeight     = false;
+        hlg.childForceExpandWidth  = false;
+        hlg.childForceExpandHeight = false;
+
+        BuildProfileTabBtn(bar, 0, "Vue",         ProfileTab.Overview);
+        BuildProfileTabBtn(bar, 1, "Stats",       ProfileTab.Stats);
+        BuildProfileTabBtn(bar, 2, "Succès",      ProfileTab.Achievements);
+        BuildProfileTabBtn(bar, 3, "Cosmétiques", ProfileTab.Cosmetics);
+        BuildProfileTabBtn(bar, 4, "Clan",        ProfileTab.Clan);
+    }
+
+    void BuildProfileTabBtn(GameObject parent, int idx, string label, ProfileTab tab)
+    {
+        var go = MakeChild(parent, $"Tab_{tab}");
+        var le = go.AddComponent<LayoutElement>();
+        le.preferredWidth  = 132f;
+        le.preferredHeight = 36f;
+
+        var img = go.AddComponent<Image>(); img.color = NavBtnNorm;
+        var btn = go.AddComponent<Button>(); btn.targetGraphic = img;
+        ApplyColors(btn, NavBtnNorm, NavBtnHov, NavBtnPrs);
+        btn.onClick.AddListener(() => SwitchProfileTab(tab));
+
+        var lbl = MakeLabel(MakeChild(go, "Lbl"), label, 12f, AccentGold);
+        lbl.fontStyle = FontStyles.Bold;
+        Stretch(RT(lbl.gameObject));
+
+        _profileTabBtnImages[idx] = img;
+        _profileTabBtnLabels[idx] = lbl;
+    }
+
+    /// <summary>
+    /// Construit les 5 panels (Overview / Stats / Achievements / Cosmetics / Clan) et
+    /// stocke leur GameObject dans <see cref="_profileTabPanels"/>. Tous sont créés
+    /// désactivés ; <see cref="SwitchProfileTab"/> active celui qui correspond.
+    /// </summary>
+    void BuildProfileTabPanels(GameObject panel, float topOffset)
+    {
+        var container = MakeChild(panel, "TabPanels");
+        var cRt = RT(container);
+        cRt.anchorMin = new Vector2(0f, 0f); cRt.anchorMax = new Vector2(1f, 1f);
+        cRt.offsetMin = new Vector2(0f, 0f);
+        cRt.offsetMax = new Vector2(0f, -topOffset);
+
+        _profileTabPanels[0] = BuildProfileTab_Overview(container);
+        _profileTabPanels[1] = BuildProfileTab_Stats(container);
+        _profileTabPanels[2] = BuildProfileTab_Achievements(container);
+        _profileTabPanels[3] = BuildProfileTab_Cosmetics(container);
+        _profileTabPanels[4] = BuildProfileTab_Clan(container);
+
+        for (int i = 0; i < _profileTabPanels.Length; i++)
+            if (_profileTabPanels[i] != null) _profileTabPanels[i].SetActive(false);
+    }
+
+    GameObject NewTabPanel(GameObject parent, string name)
+    {
+        var go = MakeChild(parent, name);
+        var rt = RT(go);
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+        rt.offsetMin = new Vector2(16f, 16f);
+        rt.offsetMax = new Vector2(-16f, -8f);
+        return go;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Onglet OVERVIEW
+    // ─────────────────────────────────────────────────────────────
+
+    GameObject BuildProfileTab_Overview(GameObject parent)
+    {
+        var root = NewTabPanel(parent, "Tab_Overview");
+
+        // Barre de progression niveau (top, 40px)
+        var lvlGo = MakeChild(root, "LevelBar");
+        var lvlRt = RT(lvlGo);
+        lvlRt.anchorMin = new Vector2(0f, 1f); lvlRt.anchorMax = new Vector2(1f, 1f);
+        lvlRt.pivot     = new Vector2(0.5f, 1f);
+        lvlRt.sizeDelta = new Vector2(0f, 40f);
+        lvlRt.anchoredPosition = Vector2.zero;
+
+        _overviewLevelLabel = MakeLabel(MakeChild(lvlGo, "Lbl"), "—", 12f, AccentGold);
+        _overviewLevelLabel.fontStyle = FontStyles.Bold;
+        _overviewLevelLabel.alignment = TextAlignmentOptions.Left;
+        var lblRt = RT(_overviewLevelLabel.gameObject);
+        lblRt.anchorMin = new Vector2(0f, 1f); lblRt.anchorMax = new Vector2(1f, 1f);
+        lblRt.pivot     = new Vector2(0f, 1f);
+        lblRt.sizeDelta = new Vector2(0f, 22f);
+        lblRt.anchoredPosition = Vector2.zero;
+
+        var barBg = MakeChild(lvlGo, "BarBg");
+        var bbRt = RT(barBg);
+        bbRt.anchorMin = new Vector2(0f, 0f); bbRt.anchorMax = new Vector2(1f, 0f);
+        bbRt.pivot     = new Vector2(0f, 0f);
+        bbRt.sizeDelta = new Vector2(0f, 10f);
+        bbRt.anchoredPosition = new Vector2(0f, 0f);
+        barBg.AddComponent<Image>().color = BgField;
+
+        var barFill = MakeChild(barBg, "Fill");
+        var bfRt = RT(barFill);
+        bfRt.anchorMin = Vector2.zero; bfRt.anchorMax = Vector2.one;
+        bfRt.pivot     = new Vector2(0f, 0.5f);
+        bfRt.offsetMin = bfRt.offsetMax = Vector2.zero;
+        _overviewLevelFill = barFill.AddComponent<Image>();
+        _overviewLevelFill.color = AccentGold;
+        _overviewLevelFill.type = Image.Type.Filled;
+        _overviewLevelFill.fillMethod = Image.FillMethod.Horizontal;
+        _overviewLevelFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        _overviewLevelFill.fillAmount = 0f;
+
+        // Grille 2x2 de cards (4 cards : MMR / Nymos / Succès / Clan)
+        var grid = MakeChild(root, "Grid");
+        var gRt = RT(grid);
+        gRt.anchorMin = new Vector2(0f, 0f); gRt.anchorMax = new Vector2(1f, 1f);
+        gRt.offsetMin = new Vector2(0f, 0f);
+        gRt.offsetMax = new Vector2(0f, -52f);
+
+        var glg = grid.AddComponent<GridLayoutGroup>();
+        glg.cellSize        = new Vector2((PROFILE_TAB_W - 12f) * 0.5f, 110f);
+        glg.spacing         = new Vector2(12f, 12f);
+        glg.startCorner     = GridLayoutGroup.Corner.UpperLeft;
+        glg.startAxis       = GridLayoutGroup.Axis.Horizontal;
+        glg.constraint      = GridLayoutGroup.Constraint.FixedColumnCount;
+        glg.constraintCount = 2;
+        glg.childAlignment  = TextAnchor.UpperCenter;
+
+        BuildOverviewCard(grid, "MMR",    out _overviewMMRValue,    out _overviewMMRSub);
+        BuildOverviewCard(grid, "Nymos",  out _overviewNymosValue,  out _);
+        BuildOverviewCard(grid, "Succès", out _overviewSuccessValue, out _);
+        BuildOverviewCard(grid, "Clan",   out _overviewClanValue,   out _overviewClanSub);
+
+        return root;
+    }
+
+    /// <summary>Largeur utile interne pour la grille Overview (panneau - paddings).</summary>
+    const float PROFILE_TAB_W = 720f - 16f - 16f;
+
+    void BuildOverviewCard(GameObject parent, string title, out TextMeshProUGUI valueTmp, out TextMeshProUGUI subTmp)
+    {
+        var card = MakeChild(parent, $"Card_{title}");
+        card.AddComponent<Image>().color = BgField;
+
+        var titleTmp = MakeLabel(MakeChild(card, "Title"), title, 12f, AccentGold);
+        titleTmp.fontStyle = FontStyles.Bold;
+        titleTmp.alignment = TextAlignmentOptions.TopLeft;
+        var tRt = RT(titleTmp.gameObject);
+        tRt.anchorMin = new Vector2(0f, 1f); tRt.anchorMax = new Vector2(1f, 1f);
+        tRt.pivot     = new Vector2(0f, 1f);
+        tRt.sizeDelta = new Vector2(-24f, 22f);
+        tRt.anchoredPosition = new Vector2(12f, -10f);
+
+        valueTmp = MakeLabel(MakeChild(card, "Value"), "—", 24f, TextWhite);
+        valueTmp.fontStyle = FontStyles.Bold;
+        valueTmp.alignment = TextAlignmentOptions.MidlineLeft;
+        var vRt = RT(valueTmp.gameObject);
+        vRt.anchorMin = new Vector2(0f, 0f); vRt.anchorMax = new Vector2(1f, 1f);
+        vRt.offsetMin = new Vector2(12f, 22f);
+        vRt.offsetMax = new Vector2(-12f, -32f);
+
+        subTmp = MakeLabel(MakeChild(card, "Sub"), "", 10f, TextDim);
+        subTmp.alignment = TextAlignmentOptions.BottomLeft;
+        var sRt = RT(subTmp.gameObject);
+        sRt.anchorMin = new Vector2(0f, 0f); sRt.anchorMax = new Vector2(1f, 0f);
+        sRt.pivot     = new Vector2(0f, 0f);
+        sRt.sizeDelta = new Vector2(-24f, 18f);
+        sRt.anchoredPosition = new Vector2(12f, 8f);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Onglet STATS
+    // ─────────────────────────────────────────────────────────────
+
+    GameObject BuildProfileTab_Stats(GameObject parent)
+    {
+        var root = NewTabPanel(parent, "Tab_Stats");
+
+        // Liste des 5 lignes (visible si totalGames > 0)
+        _statsListGo = MakeChild(root, "List");
+        var lRt = RT(_statsListGo);
+        lRt.anchorMin = Vector2.zero; lRt.anchorMax = Vector2.one;
+        lRt.offsetMin = lRt.offsetMax = Vector2.zero;
+
+        var vlg = _statsListGo.AddComponent<VerticalLayoutGroup>();
+        vlg.childControlWidth      = true;
+        vlg.childControlHeight     = false;
+        vlg.childForceExpandWidth  = true;
+        vlg.childForceExpandHeight = false;
+        vlg.spacing = 4f;
+        vlg.padding = new RectOffset(0, 0, 0, 0);
+
+        _statsTotalGamesValue = BuildStatsRow(_statsListGo, "Matchs joués");
+        _statsWinsValue       = BuildStatsRow(_statsListGo, "Victoires");
+        _statsLossesValue     = BuildStatsRow(_statsListGo, "Défaites");
+        _statsRatioValue      = BuildStatsRow(_statsListGo, "Ratio V/D");
+        _statsForfeitsValue   = BuildStatsRow(_statsListGo, "Forfaits");
+
+        // Label vide affiché si totalGames == 0
+        _statsEmptyLabelGo = MakeChild(root, "EmptyLabel");
+        var eRt = RT(_statsEmptyLabelGo);
+        eRt.anchorMin = Vector2.zero; eRt.anchorMax = Vector2.one;
+        eRt.offsetMin = eRt.offsetMax = Vector2.zero;
+        var emptyTmp = MakeLabel(_statsEmptyLabelGo, "Aucun match joué pour l'instant", 16f, TextDim);
+        emptyTmp.fontStyle = FontStyles.Italic;
+        emptyTmp.alignment = TextAlignmentOptions.Center;
+
+        return root;
+    }
+
+    TextMeshProUGUI BuildStatsRow(GameObject parent, string label)
+    {
+        var row = MakeChild(parent, label.Replace(" ", "").Replace("/", "") + "Row");
+        row.AddComponent<LayoutElement>().preferredHeight = 32f;
+        row.AddComponent<Image>().color = BgField;
+
+        var lblTmp = MakeLabel(MakeChild(row, "Lbl"), label, 12f, AccentGold);
+        lblTmp.fontStyle = FontStyles.Bold;
+        lblTmp.alignment = TextAlignmentOptions.MidlineLeft;
+        var lblRt = RT(lblTmp.gameObject);
+        lblRt.anchorMin = new Vector2(0f, 0f); lblRt.anchorMax = new Vector2(0.5f, 1f);
+        lblRt.offsetMin = new Vector2(12f, 0f); lblRt.offsetMax = Vector2.zero;
+
+        var valTmp = MakeLabel(MakeChild(row, "Val"), "—", 12f, TextWhite);
+        valTmp.alignment = TextAlignmentOptions.MidlineRight;
+        var valRt = RT(valTmp.gameObject);
+        valRt.anchorMin = new Vector2(0.5f, 0f); valRt.anchorMax = new Vector2(1f, 1f);
+        valRt.offsetMin = Vector2.zero; valRt.offsetMax = new Vector2(-12f, 0f);
+
+        return valTmp;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Onglet ACHIEVEMENTS
+    // ─────────────────────────────────────────────────────────────
+
+    GameObject BuildProfileTab_Achievements(GameObject parent)
+    {
+        var root = NewTabPanel(parent, "Tab_Achievements");
+
+        var contentGo = MakeChild(root, "Content");
+        _achievementsTabContent = RT(contentGo);
+        _achievementsTabContent.anchorMin = Vector2.zero;
+        _achievementsTabContent.anchorMax = Vector2.one;
+        _achievementsTabContent.offsetMin = _achievementsTabContent.offsetMax = Vector2.zero;
+
+        var vlg = contentGo.AddComponent<VerticalLayoutGroup>();
+        vlg.childControlWidth      = true;
+        vlg.childControlHeight     = false;
+        vlg.childForceExpandWidth  = true;
+        vlg.childForceExpandHeight = false;
+        vlg.spacing = 6f;
+        vlg.padding = new RectOffset(0, 0, 0, 0);
+
+        return root;
+    }
+
+    void BuildAchievementRow(GameObject parent, AchievementData ach)
+    {
+        var row = MakeChild(parent, $"Ach_{ach.Id}");
+        var le  = row.AddComponent<LayoutElement>();
+        le.preferredHeight = 56f;
+
+        bool unlocked = AchievementManager.Instance.IsUnlocked(ach.Id);
+        int  progress = AchievementManager.Instance.GetProgress(ach.Id);
+
+        var bg = row.AddComponent<Image>();
+        bg.color = unlocked ? new Color(0.20f, 0.18f, 0.07f, 1f) : BgField;
+
+        var dot = MakeChild(row, "Dot");
+        var dotRt = RT(dot);
+        dotRt.anchorMin = new Vector2(0f, 0.5f); dotRt.anchorMax = new Vector2(0f, 0.5f);
+        dotRt.pivot     = new Vector2(0f, 0.5f);
+        dotRt.sizeDelta = new Vector2(24f, 24f);
+        dotRt.anchoredPosition = new Vector2(10f, 0f);
+        dot.AddComponent<Image>().color = unlocked
+            ? new Color(0.30f, 0.75f, 0.35f, 1f)
+            : new Color(0.30f, 0.30f, 0.34f, 1f);
+
+        var info = MakeChild(row, "Info");
+        var iRt = RT(info);
+        iRt.anchorMin = new Vector2(0f, 0f); iRt.anchorMax = new Vector2(1f, 1f);
+        iRt.offsetMin = new Vector2(44f, 0f); iRt.offsetMax = new Vector2(-12f, 0f);
+
+        var titleTmp = MakeLabel(MakeChild(info, "Title"), ach.DisplayName, 14f,
+            unlocked ? AccentGold : TextWhite);
+        titleTmp.fontStyle = FontStyles.Bold;
+        titleTmp.alignment = TextAlignmentOptions.Left;
+        var titleRt = RT(titleTmp.gameObject);
+        titleRt.anchorMin = new Vector2(0f, 1f); titleRt.anchorMax = new Vector2(1f, 1f);
+        titleRt.pivot     = new Vector2(0f, 1f);
+        titleRt.sizeDelta = new Vector2(0f, 22f);
+        titleRt.anchoredPosition = new Vector2(0f, -6f);
+
+        var descTmp = MakeLabel(MakeChild(info, "Desc"),
+            $"{ach.Description}  ({progress}/{ach.MaxProgress})", 11f, TextDim);
+        descTmp.fontStyle = FontStyles.Italic;
+        descTmp.alignment = TextAlignmentOptions.Left;
+        var descRt = RT(descTmp.gameObject);
+        descRt.anchorMin = new Vector2(0f, 0f); descRt.anchorMax = new Vector2(1f, 0f);
+        descRt.pivot     = new Vector2(0f, 0f);
+        descRt.sizeDelta = new Vector2(0f, 18f);
+        descRt.anchoredPosition = new Vector2(0f, 6f);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Onglet COSMETICS
+    // ─────────────────────────────────────────────────────────────
+
+    GameObject BuildProfileTab_Cosmetics(GameObject parent)
+    {
+        var root = NewTabPanel(parent, "Tab_Cosmetics");
+
+        // Sous-onglets en haut (Titres / Auras / Damage Text)
+        var subTabs = MakeChild(root, "SubTabs");
+        var stRt = RT(subTabs);
+        stRt.anchorMin = new Vector2(0f, 1f); stRt.anchorMax = new Vector2(1f, 1f);
+        stRt.pivot     = new Vector2(0.5f, 1f);
+        stRt.sizeDelta = new Vector2(0f, 36f);
+        stRt.anchoredPosition = Vector2.zero;
+
+        var hlg = subTabs.AddComponent<HorizontalLayoutGroup>();
+        hlg.childAlignment      = TextAnchor.MiddleLeft;
+        hlg.spacing             = 4f;
+        hlg.padding             = new RectOffset(0, 0, 0, 0);
+        hlg.childControlWidth      = false;
+        hlg.childControlHeight     = false;
+        hlg.childForceExpandWidth  = false;
+        hlg.childForceExpandHeight = false;
+
+        BuildCosmeticsSubTabBtn(subTabs, 0, "Titres",      CosmeticType.Title);
+        BuildCosmeticsSubTabBtn(subTabs, 1, "Auras",       CosmeticType.AuraColor);
+        BuildCosmeticsSubTabBtn(subTabs, 2, "Damage Text", CosmeticType.DamageTextColor);
+
+        // ScrollRect sous les sous-onglets
+        var scrollGo = MakeChild(root, "Scroll");
+        var scrollRt = RT(scrollGo);
+        scrollRt.anchorMin = new Vector2(0f, 0f); scrollRt.anchorMax = new Vector2(1f, 1f);
+        scrollRt.offsetMin = new Vector2(0f, 0f);
+        scrollRt.offsetMax = new Vector2(0f, -42f);
+
+        var scroll = scrollGo.AddComponent<ScrollRect>();
+        scroll.horizontal        = false;
+        scroll.vertical          = true;
+        scroll.movementType      = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 20f;
+        scroll.verticalScrollbar = null;
+
+        var vpGo = MakeChild(scrollGo, "Viewport");
+        Stretch(RT(vpGo));
+        vpGo.AddComponent<Image>().color = BgDark;
+        vpGo.AddComponent<Mask>().showMaskGraphic = true;
+        scroll.viewport = RT(vpGo);
+
+        var contentGo = MakeChild(vpGo, "Content");
+        _cosmeticsListContent = RT(contentGo);
+        _cosmeticsListContent.anchorMin = new Vector2(0f, 1f);
+        _cosmeticsListContent.anchorMax = new Vector2(1f, 1f);
+        _cosmeticsListContent.pivot     = new Vector2(0.5f, 1f);
+        _cosmeticsListContent.anchoredPosition = Vector2.zero;
+        _cosmeticsListContent.sizeDelta = Vector2.zero;
+        scroll.content = _cosmeticsListContent;
+
+        var cVlg = contentGo.AddComponent<VerticalLayoutGroup>();
+        cVlg.childControlWidth      = true;
+        cVlg.childControlHeight     = false;
+        cVlg.childForceExpandWidth  = true;
+        cVlg.childForceExpandHeight = false;
+        cVlg.spacing = 6f;
+        cVlg.padding = new RectOffset(4, 4, 4, 4);
+
+        var fitter = contentGo.AddComponent<ContentSizeFitter>();
+        fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+        fitter.verticalFit   = ContentSizeFitter.FitMode.PreferredSize;
+
+        return root;
+    }
+
+    void BuildCosmeticsSubTabBtn(GameObject parent, int idx, string label, CosmeticType type)
+    {
+        var go = MakeChild(parent, $"SubTab_{type}");
+        var le = go.AddComponent<LayoutElement>();
+        le.preferredWidth  = 130f;
+        le.preferredHeight = 32f;
+
+        var img = go.AddComponent<Image>(); img.color = NavBtnNorm;
+        var btn = go.AddComponent<Button>(); btn.targetGraphic = img;
+        ApplyColors(btn, NavBtnNorm, NavBtnHov, NavBtnPrs);
+        btn.onClick.AddListener(() => SwitchCosmeticsSubTab(type));
+
+        var lbl = MakeLabel(MakeChild(go, "Lbl"), label, 11f, AccentGold);
+        lbl.fontStyle = FontStyles.Bold;
+        Stretch(RT(lbl.gameObject));
+
+        _cosmeticsSubTabImages[idx] = img;
+        _cosmeticsSubTabLabels[idx] = lbl;
+    }
+
+    void BuildCosmeticRow(GameObject parent, CosmeticData data)
+    {
+        var row = MakeChild(parent, $"Cos_{data.Id}");
+        var le  = row.AddComponent<LayoutElement>();
+        le.preferredHeight = 52f;
+        row.AddComponent<Image>().color = BgField;
+
+        bool equipped = CosmeticManager.Instance != null
+            && CosmeticManager.Instance.GetEquippedData(data.Type) != null
+            && CosmeticManager.Instance.GetEquippedData(data.Type).Id == data.Id;
+
+        var nameTmp = MakeLabel(MakeChild(row, "Name"), data.DisplayName, 14f,
+            equipped ? AccentGold : TextWhite);
+        nameTmp.fontStyle = FontStyles.Bold;
+        nameTmp.alignment = TextAlignmentOptions.MidlineLeft;
+        var nameRt = RT(nameTmp.gameObject);
+        nameRt.anchorMin = new Vector2(0f, 0f); nameRt.anchorMax = new Vector2(0.45f, 1f);
+        nameRt.offsetMin = new Vector2(10f, 0f); nameRt.offsetMax = Vector2.zero;
+
+        BuildCosmeticPreview(row, data);
+
+        var actionGo = MakeChild(row, "Action");
+        var actionRt = RT(actionGo);
+        actionRt.anchorMin = new Vector2(1f, 0.5f); actionRt.anchorMax = new Vector2(1f, 0.5f);
+        actionRt.pivot     = new Vector2(1f, 0.5f);
+        actionRt.sizeDelta = new Vector2(90f, 28f);
+        actionRt.anchoredPosition = new Vector2(-10f, 0f);
+
+        if (equipped)
+        {
+            actionGo.AddComponent<Image>().color = new Color(0.20f, 0.18f, 0.07f, 1f);
+            var lbl = MakeLabel(MakeChild(actionGo, "Lbl"), "Équipé ✓", 11f, AccentGold);
+            lbl.fontStyle = FontStyles.Bold;
+            Stretch(RT(lbl.gameObject));
+        }
+        else
+        {
+            var img = actionGo.AddComponent<Image>(); img.color = AccentGold;
+            var btn = actionGo.AddComponent<Button>(); btn.targetGraphic = img;
+            ApplyColors(btn, AccentGold, AccentGoldH, AccentGoldP);
+            string id = data.Id;
+            btn.onClick.AddListener(() =>
+            {
+                if (CosmeticManager.Instance != null && CosmeticManager.Instance.Equip(id))
+                    RefreshTab_Cosmetics();
+            });
+            var lbl = MakeLabel(MakeChild(actionGo, "Lbl"), "Équiper", 11f, new Color(0.10f, 0.07f, 0.03f, 1f));
+            lbl.fontStyle = FontStyles.Bold;
+            Stretch(RT(lbl.gameObject));
+        }
+    }
+
+    void BuildCosmeticPreview(GameObject row, CosmeticData data)
+    {
+        var preview = MakeChild(row, "Preview");
+        var pRt = RT(preview);
+        pRt.anchorMin = new Vector2(0.45f, 0f); pRt.anchorMax = new Vector2(1f, 1f);
+        pRt.offsetMin = new Vector2(0f, 0f); pRt.offsetMax = new Vector2(-110f, 0f);
+
+        switch (data.Type)
+        {
+            case CosmeticType.Title:
+            {
+                var tmp = MakeLabel(MakeChild(preview, "Val"), $"\"{data.TextValue}\"", 12f, TextWhite);
+                tmp.fontStyle = FontStyles.Italic;
+                tmp.alignment = TextAlignmentOptions.MidlineLeft;
+                Stretch(RT(tmp.gameObject));
+                break;
+            }
+            case CosmeticType.AuraColor:
+            {
+                var swatch = MakeChild(preview, "Swatch");
+                var sRt = RT(swatch);
+                sRt.anchorMin = new Vector2(0f, 0.5f); sRt.anchorMax = new Vector2(0f, 0.5f);
+                sRt.pivot     = new Vector2(0f, 0.5f);
+                sRt.sizeDelta = new Vector2(24f, 24f);
+                sRt.anchoredPosition = new Vector2(4f, 0f);
+                swatch.AddComponent<Image>().color = data.ColorValue;
+                break;
+            }
+            case CosmeticType.DamageTextColor:
+            {
+                var tmp = MakeLabel(MakeChild(preview, "Val"), "999", 18f, data.ColorValue);
+                tmp.fontStyle = FontStyles.Bold;
+                tmp.alignment = TextAlignmentOptions.MidlineLeft;
+                Stretch(RT(tmp.gameObject));
+                break;
+            }
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Onglet CLAN
+    // ─────────────────────────────────────────────────────────────
+
+    GameObject BuildProfileTab_Clan(GameObject parent)
+    {
+        var root = NewTabPanel(parent, "Tab_Clan");
+        BuildClanCreateSubPanel(root);
+        BuildClanViewSubPanel(root);
+        return root;
+    }
+
+    void BuildClanCreateSubPanel(GameObject parent)
+    {
+        _clanCreateSubPanel = MakeChild(parent, "ClanCreate");
+        var rt = RT(_clanCreateSubPanel);
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+
+        var vlg = _clanCreateSubPanel.AddComponent<VerticalLayoutGroup>();
+        vlg.childControlWidth      = true;
+        vlg.childControlHeight     = false;
+        vlg.childForceExpandWidth  = true;
+        vlg.childForceExpandHeight = false;
+        vlg.spacing = 12f;
+        vlg.padding = new RectOffset(24, 24, 12, 12);
+        vlg.childAlignment = TextAnchor.UpperCenter;
+
+        var titleGo = MakeChild(_clanCreateSubPanel, "Title");
+        titleGo.AddComponent<LayoutElement>().preferredHeight = 28f;
+        var titleTmp = MakeLabel(titleGo, "Aucun clan — créez le vôtre", 16f, AccentGold);
+        titleTmp.fontStyle = FontStyles.Bold;
+
+        _clanCreateNameField = BuildClanInputRow(_clanCreateSubPanel, "Nom (3-24 caractères)", "Nom du clan", 24);
+        _clanCreateTagField  = BuildClanInputRow(_clanCreateSubPanel, "Tag (2-5 caractères)",   "TAG",         5);
+
+        var spacer = MakeChild(_clanCreateSubPanel, "Spacer");
+        spacer.AddComponent<LayoutElement>().preferredHeight = 6f;
+
+        var createGo = MakeChild(_clanCreateSubPanel, "CreateBtn");
+        var createLe = createGo.AddComponent<LayoutElement>();
+        createLe.preferredHeight = 40f;
+        createLe.preferredWidth  = 140f;
+        var createImg = createGo.AddComponent<Image>(); createImg.color = AccentGold;
+        var createBtn = createGo.AddComponent<Button>(); createBtn.targetGraphic = createImg;
+        ApplyColors(createBtn, AccentGold, AccentGoldH, AccentGoldP);
+        createBtn.onClick.AddListener(OnClanCreateClicked);
+        var createLbl = MakeLabel(MakeChild(createGo, "Lbl"), "Créer", 14f, new Color(0.10f, 0.07f, 0.03f, 1f));
+        createLbl.fontStyle = FontStyles.Bold;
+        Stretch(RT(createLbl.gameObject));
+    }
+
+    TMP_InputField BuildClanInputRow(GameObject parent, string label, string placeholder, int charLimit)
+    {
+        var row = MakeChild(parent, label.Replace(" ", "") + "Row");
+        row.AddComponent<LayoutElement>().preferredHeight = 56f;
+
+        var lblTmp = MakeLabel(MakeChild(row, "Lbl"), label, 11f, TextGray);
+        lblTmp.alignment = TextAlignmentOptions.Left;
+        var lblRt = RT(lblTmp.gameObject);
+        lblRt.anchorMin = new Vector2(0f, 1f); lblRt.anchorMax = new Vector2(1f, 1f);
+        lblRt.pivot     = new Vector2(0f, 1f);
+        lblRt.sizeDelta = new Vector2(0f, 18f);
+        lblRt.anchoredPosition = Vector2.zero;
+
+        var fieldGo = MakeChild(row, "Field");
+        var fieldRt = RT(fieldGo);
+        fieldRt.anchorMin = new Vector2(0f, 0f); fieldRt.anchorMax = new Vector2(1f, 0f);
+        fieldRt.pivot     = new Vector2(0f, 0f);
+        fieldRt.sizeDelta = new Vector2(0f, 32f);
+        fieldRt.anchoredPosition = Vector2.zero;
+        fieldGo.AddComponent<Image>().color = BgField;
+
+        var input = fieldGo.AddComponent<TMP_InputField>();
+        input.lineType = TMP_InputField.LineType.SingleLine;
+        input.characterLimit = charLimit;
+
+        var taGo = MakeChild(fieldGo, "TextArea");
+        var taRt = RT(taGo);
+        taRt.anchorMin = Vector2.zero; taRt.anchorMax = Vector2.one;
+        taRt.offsetMin = new Vector2(8f, 2f); taRt.offsetMax = new Vector2(-8f, -2f);
+        taGo.AddComponent<RectMask2D>();
+        input.textViewport = taRt;
+
+        var phTmp = MakeLabel(MakeChild(taGo, "Placeholder"), placeholder, 12f, TextDim);
+        phTmp.fontStyle = FontStyles.Italic;
+        phTmp.alignment = TextAlignmentOptions.MidlineLeft;
+        phTmp.enableWordWrapping = false;
+        phTmp.raycastTarget = false;
+
+        var txtTmp = MakeLabel(MakeChild(taGo, "Text"), string.Empty, 12f, TextWhite);
+        txtTmp.alignment = TextAlignmentOptions.MidlineLeft;
+        txtTmp.enableWordWrapping = false;
+        txtTmp.raycastTarget = false;
+
+        input.textComponent = txtTmp;
+        input.placeholder   = phTmp;
+        return input;
+    }
+
+    void BuildClanViewSubPanel(GameObject parent)
+    {
+        _clanViewSubPanel = MakeChild(parent, "ClanView");
+        var rt = RT(_clanViewSubPanel);
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+
+        var vlg = _clanViewSubPanel.AddComponent<VerticalLayoutGroup>();
+        vlg.childControlWidth      = true;
+        vlg.childControlHeight     = false;
+        vlg.childForceExpandWidth  = true;
+        vlg.childForceExpandHeight = false;
+        vlg.spacing = 10f;
+        vlg.padding = new RectOffset(24, 24, 12, 12);
+        vlg.childAlignment = TextAnchor.UpperCenter;
+
+        var infoGo = MakeChild(_clanViewSubPanel, "Info");
+        infoGo.AddComponent<LayoutElement>().preferredHeight = 70f;
+        _clanViewInfoTmp = MakeLabel(infoGo, "—", 14f, TextWhite);
+        _clanViewInfoTmp.alignment = TextAlignmentOptions.TopLeft;
+        _clanViewInfoTmp.enableWordWrapping = true;
+
+        var sep = MakeChild(_clanViewSubPanel, "Sep");
+        sep.AddComponent<LayoutElement>().preferredHeight = 1f;
+        sep.AddComponent<Image>().color = new Color(0.35f, 0.35f, 0.40f, 0.5f);
+
+        var membersGo = MakeChild(_clanViewSubPanel, "Members");
+        membersGo.AddComponent<LayoutElement>().preferredHeight = 140f;
+        _clanViewMembersTmp = MakeLabel(membersGo, "—", 11f, TextWhite);
+        _clanViewMembersTmp.fontStyle = FontStyles.Italic;
+        _clanViewMembersTmp.alignment = TextAlignmentOptions.TopLeft;
+        _clanViewMembersTmp.enableWordWrapping = true;
+
+        var spacer = MakeChild(_clanViewSubPanel, "Spacer");
+        spacer.AddComponent<LayoutElement>().flexibleHeight = 1f;
+
+        var leaveGo = MakeChild(_clanViewSubPanel, "LeaveBtn");
+        var leaveLe = leaveGo.AddComponent<LayoutElement>();
+        leaveLe.preferredHeight = 40f;
+        leaveLe.preferredWidth  = 160f;
+        var leaveCol  = new Color(0.55f, 0.20f, 0.20f, 1f);
+        var leaveColH = new Color(0.68f, 0.26f, 0.26f, 1f);
+        var leaveColP = new Color(0.40f, 0.14f, 0.14f, 1f);
+        var leaveImg = leaveGo.AddComponent<Image>(); leaveImg.color = leaveCol;
+        var leaveBtn = leaveGo.AddComponent<Button>(); leaveBtn.targetGraphic = leaveImg;
+        ApplyColors(leaveBtn, leaveCol, leaveColH, leaveColP);
+        leaveBtn.onClick.AddListener(OnClanLeaveClicked);
+        var leaveLbl = MakeLabel(MakeChild(leaveGo, "Lbl"), "Quitter le clan", 13f, TextWhite);
+        leaveLbl.fontStyle = FontStyles.Bold;
+        Stretch(RT(leaveLbl.gameObject));
+    }
+
+    void OnClanCreateClicked()
+    {
+        var name = _clanCreateNameField?.text ?? "";
+        var tag  = _clanCreateTagField?.text ?? "";
+        if (ClanManager.Instance == null) return;
+        bool ok = ClanManager.Instance.CreateClan(name, tag);
+        if (ok)
+        {
+            if (_clanCreateNameField != null) _clanCreateNameField.text = "";
+            if (_clanCreateTagField  != null) _clanCreateTagField.text  = "";
+            RefreshTab_Clan();
+        }
+        else
+        {
+            AppendChat("Création de clan échouée — vérifiez nom (3-24 chars) et tag (2-5 chars).", new Color(0.85f, 0.40f, 0.25f, 1f));
+        }
+    }
+
+    void OnClanLeaveClicked()
+    {
+        if (ClanManager.Instance == null) return;
+        if (ClanManager.Instance.LeaveClan())
+            RefreshTab_Clan();
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Switching + refresh d'onglet
+    // ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Active le panel correspondant à <paramref name="tab"/>, met à jour la coloration
+    /// des boutons d'onglet et déclenche le refresh du contenu de l'onglet ciblé.
+    /// </summary>
+    void SwitchProfileTab(ProfileTab tab)
+    {
+        _currentProfileTab = tab;
+        for (int i = 0; i < _profileTabPanels.Length; i++)
+        {
+            bool active = (int)tab == i;
+            if (_profileTabPanels[i]    != null) _profileTabPanels[i].SetActive(active);
+            if (_profileTabBtnImages[i] != null) _profileTabBtnImages[i].color = active ? AccentGold : NavBtnNorm;
+            if (_profileTabBtnLabels[i] != null)
+            {
+                _profileTabBtnLabels[i].color     = active ? BgDark : AccentGold;
+                _profileTabBtnLabels[i].fontStyle = FontStyles.Bold;
+            }
+        }
+        RefreshActiveTab();
+    }
+
+    void RefreshActiveTab()
+    {
+        switch (_currentProfileTab)
+        {
+            case ProfileTab.Overview:     RefreshTab_Overview();     break;
+            case ProfileTab.Stats:        RefreshTab_Stats();        break;
+            case ProfileTab.Achievements: RefreshTab_Achievements(); break;
+            case ProfileTab.Cosmetics:    RefreshTab_Cosmetics();    break;
+            case ProfileTab.Clan:         RefreshTab_Clan();         break;
+        }
+    }
+
+    void RefreshTab_Overview()
+    {
+        var preferred = GetPreferredClass();
+
+        // Barre de progression niveau de la classe préférée
+        if (_overviewLevelLabel != null && _overviewLevelFill != null)
+        {
+            if (preferred.HasValue && ClassProgressionManager.Instance != null)
+            {
+                var classId  = preferred.Value;
+                int level    = ClassProgressionManager.Instance.GetLevel(classId);
+                int xpInLvl  = ClassProgressionManager.Instance.GetXPInCurrentLevel(classId);
+                int xpToNext = ClassProgressionManager.Instance.GetXPToNextLevel(classId);
+                int xpTotal  = xpInLvl + xpToNext;
+
+                if (level >= ClassProgression.MaxLevel)
+                {
+                    _overviewLevelLabel.text  = $"Niveau {classId} · Lvl {ClassProgression.MaxLevel} (max)";
+                    _overviewLevelFill.fillAmount = 1f;
+                }
+                else
+                {
+                    _overviewLevelLabel.text  = $"Niveau {classId} · Lvl {level} · {xpInLvl}/{xpTotal} XP";
+                    _overviewLevelFill.fillAmount = xpTotal > 0 ? Mathf.Clamp01((float)xpInLvl / xpTotal) : 0f;
+                }
+            }
+            else
+            {
+                _overviewLevelLabel.text  = "Niveau — · pas de classe préférée";
+                _overviewLevelFill.fillAmount = 0f;
+            }
+        }
+
+        // Card MMR
+        if (_overviewMMRValue != null)
+        {
+            if (MMRManager.Instance != null && AccountManager.Instance?.CurrentAccount != null)
+            {
+                int mmr  = MMRManager.Instance.GetMMR();
+                var rank = MMRManager.Instance.GetRank();
+                var col  = MMRRanker.GetRankColor(rank);
+                _overviewMMRValue.text  = mmr.ToString();
+                _overviewMMRValue.color = col;
+                if (_overviewMMRSub != null)
+                {
+                    string rankName = MMRRanker.GetRankDisplayName(rank);
+                    int    toNext   = MMRRanker.GetMMRToNextRank(mmr);
+                    _overviewMMRSub.text = toNext == 0 ? rankName : $"{rankName} — {toNext} jusqu'au prochain";
+                }
+            }
+            else
+            {
+                _overviewMMRValue.text = "—";
+                _overviewMMRValue.color = TextWhite;
+                if (_overviewMMRSub != null) _overviewMMRSub.text = "";
+            }
+        }
+
+        // Card Nymos
+        if (_overviewNymosValue != null)
+        {
+            if (NymoManager.Instance != null && AccountManager.Instance?.CurrentAccount != null)
+            {
+                _overviewNymosValue.text  = $"Ñ {NymoManager.Instance.GetNymos():N0}";
+                _overviewNymosValue.color = AccentGold;
+            }
+            else
+            {
+                _overviewNymosValue.text = "—";
+            }
+        }
+
+        // Card Succès
+        if (_overviewSuccessValue != null)
+        {
+            if (AchievementManager.Instance != null)
+            {
+                int unlocked = AchievementManager.Instance.GetUnlockedCount();
+                int total    = AchievementManager.Instance.GetTotalCount();
+                _overviewSuccessValue.text = $"{unlocked} / {total}";
+            }
+            else
+            {
+                _overviewSuccessValue.text = "—";
+            }
+        }
+
+        // Card Clan
+        if (_overviewClanValue != null)
+        {
+            var clan = ClanManager.Instance?.GetClan();
+            if (clan != null)
+            {
+                _overviewClanValue.text = $"[{clan.tag}] {clan.name}";
+                if (_overviewClanSub != null) _overviewClanSub.text = $"Lvl {clan.Level}";
+            }
+            else
+            {
+                _overviewClanValue.text = "Aucun clan";
+                if (_overviewClanSub != null) _overviewClanSub.text = "";
+            }
+        }
+    }
+
+    void RefreshTab_Stats()
+    {
+        var account = AccountManager.Instance?.CurrentAccount;
+        bool hasAccount = account != null;
+        bool hasGames   = hasAccount && account.totalGames > 0;
+
+        if (_statsListGo       != null) _statsListGo.SetActive(hasGames);
+        if (_statsEmptyLabelGo != null) _statsEmptyLabelGo.SetActive(!hasGames);
+
+        if (!hasGames) return;
+
+        int total   = account.totalGames;
+        int wins    = account.wins;
+        int losses  = account.Losses;
+        float ratio = total > 0 ? (float)wins / total * 100f : 0f;
+
+        if (_statsTotalGamesValue != null) _statsTotalGamesValue.text = total.ToString();
+        if (_statsWinsValue       != null) _statsWinsValue.text       = wins.ToString();
+        if (_statsLossesValue     != null) _statsLossesValue.text     = losses.ToString();
+        if (_statsRatioValue      != null) _statsRatioValue.text      = $"{ratio:F1}%";
+        if (_statsForfeitsValue   != null) _statsForfeitsValue.text   = account.forfeits.ToString();
+    }
+
+    void RefreshTab_Achievements()
+    {
+        if (_achievementsTabContent == null) return;
+
+        for (int i = _achievementsTabContent.childCount - 1; i >= 0; i--)
+            Destroy(_achievementsTabContent.GetChild(i).gameObject);
+
+        if (AchievementManager.Instance == null || AchievementCatalog.All == null) return;
+
+        foreach (var ach in AchievementCatalog.All)
+            BuildAchievementRow(_achievementsTabContent.gameObject, ach);
+    }
+
+    void RefreshTab_Cosmetics()
+    {
+        // Coloration des sous-onglets
+        var subTabs = new[] { CosmeticType.Title, CosmeticType.AuraColor, CosmeticType.DamageTextColor };
+        for (int i = 0; i < _cosmeticsSubTabImages.Length; i++)
+        {
+            bool active = subTabs[i] == _cosmeticsActiveSubTab;
+            if (_cosmeticsSubTabImages[i] != null) _cosmeticsSubTabImages[i].color = active ? AccentGold : NavBtnNorm;
+            if (_cosmeticsSubTabLabels[i] != null) _cosmeticsSubTabLabels[i].color = active ? BgDark    : AccentGold;
+        }
+
+        // Reconstruction de la liste filtrée par sous-onglet
+        if (_cosmeticsListContent == null) return;
+        for (int i = _cosmeticsListContent.childCount - 1; i >= 0; i--)
+            Destroy(_cosmeticsListContent.GetChild(i).gameObject);
+
+        var items = CosmeticCatalog.GetByType(_cosmeticsActiveSubTab);
+        if (items == null) return;
+        foreach (var data in items)
+            BuildCosmeticRow(_cosmeticsListContent.gameObject, data);
+    }
+
+    void SwitchCosmeticsSubTab(CosmeticType type)
+    {
+        _cosmeticsActiveSubTab = type;
+        RefreshTab_Cosmetics();
+    }
+
+    void RefreshTab_Clan()
+    {
+        var clan = ClanManager.Instance?.GetClan();
+        bool hasClan = clan != null;
+        if (_clanCreateSubPanel != null) _clanCreateSubPanel.SetActive(!hasClan);
+        if (_clanViewSubPanel   != null) _clanViewSubPanel.SetActive(hasClan);
+
+        if (hasClan && _clanViewInfoTmp != null)
+        {
+            int xpInLvl  = ClanProgression.GetXPInCurrentLevel(clan.totalXP);
+            int xpToNext = ClanProgression.GetXPToNextLevel(clan.totalXP);
+            int xpTotal  = xpInLvl + xpToNext;
+
+            if (clan.Level >= ClanProgression.MaxLevel)
+                _clanViewInfoTmp.text = $"<size=24><b><color=#C8A84B>[{clan.tag}] {clan.name}</color></b></size>\n<size=14>Niveau {clan.Level} (max)</size>";
+            else
+                _clanViewInfoTmp.text = $"<size=24><b><color=#C8A84B>[{clan.tag}] {clan.name}</color></b></size>\n<size=14>Niveau {clan.Level} — {xpInLvl}/{xpTotal} XP</size>";
+
+            if (_clanViewMembersTmp != null)
+            {
+                string members = (clan.memberDisplayNames != null && clan.memberDisplayNames.Count > 0)
+                    ? string.Join("\n", clan.memberDisplayNames)
+                    : ResolvePlayerPseudo();
+                _clanViewMembersTmp.text = $"Membres :\n{members}";
+            }
+        }
+    }
+
+    // (anciens sous-modaux Achievements / Clan / Cosmétiques supprimés — fusionnés en onglets dans le modal Profil)
+
+    // ════════════════════════════════════════════════════════════════════
+    // HUB MMR BADGE  — haut-droit
+    // ════════════════════════════════════════════════════════════════════
+
+    void BuildHubMMRBadge(Canvas canvas)
+    {
+        const float W = 180f;
+        const float H = 36f;
+        const float OFFSET_X = -12f;
+        const float OFFSET_Y = -12f;
+
+        var badge = MakeChild(canvas.gameObject, "HubMMRBadge");
+        var rt = RT(badge);
+        rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot     = new Vector2(1f, 1f);
+        rt.sizeDelta = new Vector2(W, H);
+        rt.anchoredPosition = new Vector2(OFFSET_X, OFFSET_Y);
+        badge.AddComponent<Image>().color = BgDark;
+
+        _hubMMRBadgeImg = MakeChild(badge, "ColorStrip").AddComponent<Image>();
+        var stripRt = RT(_hubMMRBadgeImg.gameObject);
+        stripRt.anchorMin = new Vector2(0f, 0f); stripRt.anchorMax = new Vector2(0f, 1f);
+        stripRt.pivot     = new Vector2(0f, 0.5f);
+        stripRt.sizeDelta = new Vector2(6f, 0f);
+        stripRt.anchoredPosition = Vector2.zero;
+        _hubMMRBadgeImg.color = AccentGold;
+
+        _hubMMRBadgeTmp = MakeLabel(MakeChild(badge, "Lbl"), "—", 13f, TextWhite);
+        _hubMMRBadgeTmp.alignment = TextAlignmentOptions.MidlineLeft;
+        var lblRt = RT(_hubMMRBadgeTmp.gameObject);
+        lblRt.anchorMin = new Vector2(0f, 0f); lblRt.anchorMax = new Vector2(1f, 1f);
+        lblRt.offsetMin = new Vector2(14f, 0f); lblRt.offsetMax = new Vector2(-8f, 0f);
+
+        RefreshHubMMRBadge();
+    }
+
+    void RefreshHubMMRBadge()
+    {
+        if (_hubMMRBadgeTmp == null) return;
+        if (MMRManager.Instance == null || AccountManager.Instance?.CurrentAccount == null)
+        {
+            _hubMMRBadgeTmp.text = "—";
+            if (_hubMMRBadgeImg != null) _hubMMRBadgeImg.color = TextDim;
+            return;
+        }
+        int mmr  = MMRManager.Instance.GetMMR();
+        var rank = MMRManager.Instance.GetRank();
+        var col  = MMRRanker.GetRankColor(rank);
+        _hubMMRBadgeTmp.text = $"<color=#{ColorUtility.ToHtmlStringRGB(col)}>{MMRRanker.GetRankDisplayName(rank)}</color>  {mmr}";
+        if (_hubMMRBadgeImg != null) _hubMMRBadgeImg.color = col;
+    }
+
+    void BuildHubNymosBadge(Canvas canvas)
+    {
+        const float W = 180f;
+        const float H = 36f;
+        const float OFFSET_X = -12f;
+        const float OFFSET_Y = -12f - 36f - 8f;
+
+        var badge = MakeChild(canvas.gameObject, "HubNymosBadge");
+        var rt = RT(badge);
+        rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot     = new Vector2(1f, 1f);
+        rt.sizeDelta = new Vector2(W, H);
+        rt.anchoredPosition = new Vector2(OFFSET_X, OFFSET_Y);
+        badge.AddComponent<Image>().color = BgDark;
+
+        _hubNymosBadgeImg = MakeChild(badge, "ColorStrip").AddComponent<Image>();
+        var stripRt = RT(_hubNymosBadgeImg.gameObject);
+        stripRt.anchorMin = new Vector2(0f, 0f); stripRt.anchorMax = new Vector2(0f, 1f);
+        stripRt.pivot     = new Vector2(0f, 0.5f);
+        stripRt.sizeDelta = new Vector2(6f, 0f);
+        stripRt.anchoredPosition = Vector2.zero;
+        _hubNymosBadgeImg.color = AccentGold;
+
+        _hubNymosBadgeTmp = MakeLabel(MakeChild(badge, "Lbl"), "Ñ —", 13f, AccentGold);
+        _hubNymosBadgeTmp.fontStyle = FontStyles.Bold;
+        _hubNymosBadgeTmp.alignment = TextAlignmentOptions.MidlineLeft;
+        var lblRt = RT(_hubNymosBadgeTmp.gameObject);
+        lblRt.anchorMin = new Vector2(0f, 0f); lblRt.anchorMax = new Vector2(1f, 1f);
+        lblRt.offsetMin = new Vector2(14f, 0f); lblRt.offsetMax = new Vector2(-8f, 0f);
+
+        RefreshHubNymosBadge();
+    }
+
+    void RefreshHubNymosBadge()
+    {
+        if (_hubNymosBadgeTmp == null) return;
+        if (NymoManager.Instance == null || AccountManager.Instance?.CurrentAccount == null)
+        {
+            _hubNymosBadgeTmp.text = "Ñ —";
+            return;
+        }
+        int balance = NymoManager.Instance.GetNymos();
+        _hubNymosBadgeTmp.text = $"Ñ {balance:N0}";
+    }
+
+    /// <summary>Ouvre le modal Profil et reset l'onglet courant à Overview.</summary>
+    void OpenProfileModal()
+    {
+        if (_profileModal == null) return;
+        _currentProfileTab = ProfileTab.Overview;
+        _cosmeticsActiveSubTab = CosmeticType.Title;
+        RefreshProfileModal();
+        _profileModal.SetActive(true);
+        SwitchProfileTab(ProfileTab.Overview);
+    }
+
+    void CloseProfileModal()
+    {
+        if (_profileModal != null) _profileModal.SetActive(false);
+    }
+
+    /// <summary>
+    /// Met à jour le header (pseudo + classe préférée + niveau global + avatar) puis
+    /// rafraîchit le contenu de l'onglet actif.
+    /// </summary>
+    void RefreshProfileModal()
+    {
+        if (_profilePseudoTmp != null) _profilePseudoTmp.text = ResolvePlayerPseudo();
+
+        var preferred = GetPreferredClass();
+        if (_profileClassTmp != null)
+        {
+            if (preferred.HasValue && ClassProgressionManager.Instance != null)
+            {
+                int lvl = ClassProgressionManager.Instance.GetLevel(preferred.Value);
+                _profileClassTmp.text = $"<color=#C8A84B>{preferred.Value}</color> · Niveau {lvl}";
+            }
+            else if (preferred.HasValue)
+            {
+                _profileClassTmp.text = $"<color=#C8A84B>{preferred.Value}</color>";
+            }
+            else
+            {
+                _profileClassTmp.text = "Classe préférée : —";
+            }
+        }
+
+        // Avatar : sprite de classe avec fallback emoji
+        Sprite sprite = null;
+        if (preferred.HasValue)
+        {
+            var loaded = Resources.LoadAll<Sprite>($"Characters/Frames/{preferred.Value}_idle_idle");
+            if (loaded != null && loaded.Length > 0)
+            {
+                System.Array.Sort(loaded, (a, b) =>
+                    System.String.Compare(a.name, b.name, System.StringComparison.Ordinal));
+                sprite = loaded[0];
+            }
+        }
+
+        if (sprite != null && _profileAvatarImg != null)
+        {
+            _profileAvatarImg.sprite = sprite;
+            _profileAvatarImg.color  = Color.white;
+            if (_profileAvatarFallback != null) _profileAvatarFallback.text = "";
+        }
+        else
+        {
+            if (_profileAvatarImg != null)
+            {
+                _profileAvatarImg.sprite = null;
+                _profileAvatarImg.color  = new Color(1f, 1f, 1f, 0f);
+            }
+            if (_profileAvatarFallback != null)
+                _profileAvatarFallback.text = preferred.HasValue ? GetEmojiForClass(preferred.Value) : "?";
+        }
+
+        RefreshActiveTab();
+    }
+
+    string ResolvePlayerPseudo()
+    {
+        if (AccountManager.Instance != null && AccountManager.Instance.CurrentAccount != null)
+        {
+            var dn = AccountManager.Instance.CurrentAccount.displayName;
+            if (!string.IsNullOrEmpty(dn)) return dn;
+        }
+        var nick = Photon.Pun.PhotonNetwork.NickName;
+        return string.IsNullOrEmpty(nick) ? "Joueur" : nick;
+    }
+
+    NymoraClassId? GetPreferredClass()
+    {
+        if (DeckSaveManager.Instance == null) return null;
+        int bestCount = 0;
+        NymoraClassId? best = null;
+        foreach (NymoraClassId id in System.Enum.GetValues(typeof(NymoraClassId)))
+        {
+            int c = DeckSaveManager.Instance.GetDeckCountForClass(id);
+            if (c > bestCount) { bestCount = c; best = id; }
+        }
+        return best;
+    }
+
+    static string GetEmojiForClass(NymoraClassId id)
+    {
+        switch (id)
+        {
+            case NymoraClassId.Soulrender: return "🩸";
+            case NymoraClassId.Ghostra:    return "👻";
+            case NymoraClassId.Necram:     return "☠";
+            case NymoraClassId.Nightseer:  return "🏹";
+            case NymoraClassId.Colossar:   return "🛡";
+            default: return "?";
+        }
     }
 
     void BuildArenaMode(GameObject parent, string label, bool active, System.Action onClick)

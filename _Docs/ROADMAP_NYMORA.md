@@ -4,6 +4,60 @@
 
 ---
 
+## 🔄 TESTS UTILISATEUR EN ATTENTE
+
+> Phases code-livrées mais non encore validées en jeu par l'utilisateur. À tester dès que possible (ParrelSync recommandé pour les features réseau). Une fois validé, déplacer les items dans la section "Tests utilisateur validés" du journal de la phase concernée.
+
+✅ **5.2 (MMR & Rangs)** validée par l'utilisateur 2026-05-07.
+✅ **5.3 (Stats & Achievements)** validée par l'utilisateur 2026-05-07.
+
+### Phase 5.4 — Monnaie Nymo (livrée 2026-05-07, non testée)
+- [ ] Lancer un Ranked1v1 → après le match, vérifier que le badge Hub Nymos affiche le nouveau solde + log `[Phase5.4] +N Ñ`
+- [ ] Vérifier le bonus durée : combat à 10 tours → +30 base + 10 bonus = 40 Ñ (victoire) ou 20 Ñ (défaite)
+- [ ] Forfait : forfaiteur reçoit 5 Ñ (peu importe la durée), adversaire reçoit gain de victoire normal
+- [ ] Bonus achievements : débloquer un achievement Phase 5.3 → vérifier le log `[AchievementRewardListener] Achievement {id} → +N Ñ` + solde mis à jour live
+- [ ] Mode Training : aucun changement de Nymos, console silencieuse côté `[Phase5.4]`
+- [ ] Persistance : redémarrer Unity → solde rechargé depuis `PlayerAccountData.nymos`
+- [ ] Badge Hub : positionnement correct (sous le badge MMR avec 8px de gap, pas de chevauchement)
+- [ ] Live refresh : laisser le modal Profil ouvert pendant un changement de Nymos → la section Nymos doit se rafraîchir sans réouverture
+- [ ] **Équilibrage post-combat à valider après plusieurs matchs réels** : ressenti sur la quantité de Nymos par match (V=30 / D=10 + bonus durée jusqu'à +15) — est-ce trop ou pas assez selon les futurs prix de la Boutique (5.11) ? À retuner dans `NymoRewardCalculator.cs` une fois 5.11 livrée et testée.
+
+### Phase 5.5 — Système de Clans (livrée 2026-05-07, non testée)
+- [ ] Modal Profil → cliquer sur la ligne "Clan" → sous-modal s'ouvre avec le panneau "Créer un clan" (puisque pas de clan)
+- [ ] Saisir un nom (3-24 chars) et un tag (2-5 chars alphanumérique) → bouton Créer → succès, le sous-modal switch vers la vue clan
+- [ ] Vérifier que le tag s'affiche au format `[TAG]` devant le pseudo dans `HubPlayerLabel` (côté local)
+- [ ] Vérifier la section Profil : `[TAG] Nom — Lvl 1 ▶`
+- [ ] Tester les inputs invalides : nom 2 chars / tag 1 char / tag avec espace ou symbole → erreur dans le chat Hub
+- [ ] Quitter le clan → bouton rouge "Quitter le clan" → le sous-modal switch vers le panneau Création
+- [ ] Persistance : redémarrer Unity → le clan est rechargé depuis `PlayerAccountData.clanJson`
+- [ ] Tester `AddXPToClan(500)` manuellement (via console ou inspector) pour valider le level up : message dans le chat doré "Votre clan vient d'atteindre le niveau 2 !"
+
+### Phase 5.6 — Cosmétiques (livrée 2026-05-07, non testée)
+- [ ] Modal Profil → cliquer sur la ligne "Cosmétiques" → sous-modal avec 3 onglets (Titres / Auras / Damage Text)
+- [ ] Onglet Titres : 6 titres listés, "Initié" marqué Équipé ✓ par défaut
+- [ ] Cliquer Équiper sur "L'Inexorable" → vérifier que le titre s'affiche en italique 8pt sous le pseudo dans `HubPlayerLabel`
+- [ ] Vérifier que le bouton bascule de "Équiper" → "Équipé ✓" et que les autres titres redeviennent "Équiper"
+- [ ] Onglet Auras : 5 couleurs, swatch 24×24 visible. Équiper "Cramoisi" → vérifier le `CharacterCircle` rouge en combat (lancer un Training pour tester)
+- [ ] Onglet Damage Text : 4 couleurs. Équiper "Cyan" → vérifier la couleur des FloatingDamageText en combat (Training)
+- [ ] Refresh live : laisser le sous-modal Cosmétiques ouvert pendant un changement → la liste se met à jour
+- [ ] Persistance : redémarrer Unity → cosmétiques équipés rechargés depuis `cosmeticLoadoutJson`
+- [ ] Vérifier qu'`SpawnSignatureDamage` (animation finisher) garde sa couleur scriptée (flash blanc → or → feu) malgré un cosmétique DamageText cyan équipé
+
+### Refonte UX modal Profil — 5 onglets (livrée 2026-05-07, non testée)
+- [ ] Ouvrir le modal Profil depuis le bouton de la navbar → modal 720×600 s'affiche, croix ✕ en haut-droit, header avatar+pseudo+classe·niveau, barre d'onglets visible
+- [ ] Cliquer sur chaque onglet (Vue / Stats / Succès / Cosmétiques / Clan) → contenu se met à jour, onglet actif coloré AccentGold avec label sombre
+- [ ] Onglet **Vue** : barre de progression niveau de la classe préférée + 4 cards (MMR, Nymos, Succès, Clan) avec valeurs correctes
+- [ ] Onglet **Stats** : 5 lignes (matchs, V, D, ratio, forfaits) ou message "Aucun match joué" si compte neuf
+- [ ] Onglet **Succès** : 6 achievements avec pastille verte/grise + progression
+- [ ] Onglet **Cosmétiques** : 3 sous-onglets internes (Titres/Auras/Damage Text), liste filtrée, bouton Équiper / label Équipé ✓ fonctionnel
+- [ ] Onglet **Clan** : si pas de clan → panneau création avec 2 InputField, sinon panneau vue avec info + bouton Quitter
+- [ ] Vérifier que le modal reste ouvert sur changement d'onglet (pas de re-ouverture)
+- [ ] Vérifier que la croix ✕ et le clic sur l'overlay ferment le modal
+- [ ] Live refresh : laisser le modal ouvert pendant un changement (gain XP, MMR, Nymos, achievement, cosmétique équipé) → l'onglet actif se rafraîchit automatiquement
+- [ ] Vérifier qu'aucune référence aux anciens sous-modaux (Achievements, Clan, Cosmétiques) ne provoque de NullReferenceException
+
+---
+
 ## CONFIGURATION DE TRAVAIL
 
 > Ces instructions s'appliquent à chaque session de travail sur ce projet. Claude doit les lire et les appliquer systématiquement.
@@ -382,34 +436,77 @@ Migration visuelle 64×64 → 128×128 réussie. Stratégie option A (PPU doubl�
 #### 4.1 Cercle / Aura évolutif sous les personnages
 > Le cercle doit être dynamique en fonction du palier du passif (Base / Éveillé / Enragé).
 
-- [ ] Créer un prefab `CharacterCircle` (SpriteRenderer centré sous le personnage)
-- [ ] **Base** : cercle simple statique (sprite plat, couleur neutre)
-- [ ] **Éveillé** : animation légère qui "pulse" autour du cercle (particle system ou animation de sprite)
-- [ ] **Enragé** : aura plus large avec loop d'animation imposante (particules + glow)
-- [ ] Connecter le `CharacterCircle` au `PassiveManager` — mettre à jour l'état visuel à chaque changement de palier
-- [ ] Attacher le prefab à `TacticalCharacter`
+- [x] Créer un prefab `CharacterCircle` (SpriteRenderer centré sous le personnage) *(procédural, pas de prefab asset — spawné dans PlaceCharacter)*
+- [x] **Base** : cercle simple statique (sprite plat, couleur neutre)
+- [x] **Éveillé** : animation légère qui "pulse" autour du cercle (DOTween DOScale loop Yoyo)
+- [x] **Enragé** : aura plus large avec loop d'animation imposante (scale x1.4 + ParticleSystem)
+- [x] Connecter le `CharacterCircle` au `PassiveManager` — mettre à jour l'état visuel à chaque changement de palier (event `OnPalierChanged`)
+- [x] Attacher le prefab à `TacticalCharacter` *(child GameObject spawné dans `CombatInitializer.PlaceCharacter`)*
 
 #### 4.2 Système d'abandon
-- [ ] Ajouter un bouton "Abandonner" dans le HUD de combat (corner bas-gauche)
-- [ ] Confirmation UI ("Tu vas abandonner — es-tu sûr ?")
-- [ ] RPC réseau : broadcast abandon → joueur adverse = victoire → écran post-combat
-- [ ] Enregistrement de la défaite dans `PlayerAccountData`
+- [x] Ajouter un bouton "Abandonner" dans le HUD de combat (corner bas-gauche)
+- [x] Confirmation UI ("Tu vas abandonner — es-tu sûr ?")
+- [x] RPC réseau : broadcast abandon → joueur adverse = victoire → écran post-combat
+- [x] Enregistrement de la défaite dans `PlayerAccountData`
 
 #### 4.3 Amélioration de l'IA + 3 niveaux de difficulté
 > L'IA doit comprendre la logique de sa classe et jouer un deck viable.
 
-- [ ] Réécrire `OpponentAI.cs` avec une architecture à 3 niveaux :
-  - **Facile** : joueur aléatoire pondéré (pas de stratégie, cible aléatoire)
-  - **Intermédiaire** : priorité aux sorts offensifs, déplacements vers la cible, respect des PA
-  - **Expert** : connaissance du passif de sa classe, optimisation des conditions de sorts (dos, distance, HP bas), gestion cooldowns
-- [ ] Chaque niveau reçoit un deck adapté (sorts les plus cohérents pour la classe jouée)
-- [ ] Ajouter la sélection du niveau de difficulté dans la scène d'entraînement (ou Hub)
-- [ ] Connecter à PassiveManager : l'IA Expert doit aussi piloter son passif (gérer sa jauge)
+- [x] Réécrire `OpponentAI.cs` avec une architecture à 3 niveaux — ✅ 2026-05-07.
+  - **Facile** : sort aléatoire parmi le deck, cible aléatoire. Pas de logique de heal.
+  - **Intermédiaire** : soin d'urgence sous seuil HP → attaque optimisée (catégorie + condition) → déplacement vers cible
+  - **Expert** : idem + sort signature si Enragé (palier 2) + logique de classe (Necram Apply→Consume, Soulrender Brûlure, Ghostra bonus dorsal)
+- [x] Chaque niveau reçoit un deck adapté — ✅ 2026-05-07. `AIDeckConfig.cs` ScriptableObject + `LoadDeckForClass()` dans OpponentAI (Resources/AIDecks/AIDeck_{classId}_{difficulty}.asset). ⚠️ Les 9 .asset sont à créer par l'utilisateur dans l'Editor.
+- [x] Ajouter la sélection du niveau de difficulté dans la scène d'entraînement — ✅ 2026-05-07. `TrainingMenuUI.cs` créé (panneau procédural, 3 boutons Facile/Intermédiaire/Expert + bouton Lancer). ⚠️ À attacher manuellement à un GameObject dans Training.unity.
+- [x] Connecter à PassiveManager : l'IA Expert doit aussi piloter son passif — ✅ 2026-05-07. `_passiveManager.NymoPalier` lu en Hard pour déclencher le sort signature à palier 2 + logique de classe spécifique par passif.
 
 **Critères de sortie :**
 - Cercles visibles en jeu avec transition Base → Éveillé → Enragé
 - Abandon fonctionnel en réseau sans blocage de partie
 - 3 niveaux d'IA jouables, "Expert" ne fait pas de coups suicidaires
+
+#### 4.4 Audit post-Phase 4
+
+**Sanity check code (orchestrateur Opus) — ✅ 2026-05-07 :**
+- [x] 7 fichiers Phase 4 présents et compilables : `CharacterCircle.cs` (150 l.), `ForfeitConfirmDialog.cs` (285 l.), `TrainingMenuUI.cs` (195 l.), `AI/AIDifficulty.cs` (2 l.), `AI/AIDifficultyProfile.cs` (30 l.), `AI/AIDifficultyProfiles.cs` (54 l.), `AI/AIDeckConfig.cs` (46 l.). `OpponentAI.cs` refactor 360 → 696 lignes.
+- [x] Aucun `TODO` / `FIXME` / `NotImplementedException` dans le périmètre Phase 4.
+- [x] Aucune régression API publique sur `PassiveManager` (uniquement ajout de `OnPalierChanged` event + helper `NotifyPalierIfChanged`).
+
+**Tests utilisateur — ✅ validés 2026-05-07 :**
+- [x] Cercle/aura visible sous chaque perso avec couleur de classe (rouge Soulrender, bleu Ghostra, vert Necram). Transition Base → Éveillé (pulse) → Enragé (large + particules) confirmée en Training.
+- [x] Bouton "Abandonner" cliquable, popup de confirmation s'ouvre, abandon en mode Training se déclenche correctement (logs "qui a gagné" affichés en console).
+- [x] Menu de difficulté IA s'affiche automatiquement en Training, sélection cliquable (Easy/Normal/Hard), bouton "Lancer le combat" déclenche la suite proprement.
+
+**Fixes post-implem appliqués (orchestrateur Opus) — 2026-05-07 :**
+- `PassiveManager.cs` ligne 4 : alias `using Random = UnityEngine.Random;` ajouté pour résoudre les 3× CS0104 (régression de l'ajout `using System;` qui rendait `Random` ambigu avec `System.Random`).
+- `CombatHUD.cs:WireForfeitButton()` : reparenté sur `endTurnButton.transform.parent` (héritage du Canvas/sortingOrder/raycast). Position finale = juste à droite du `_resourcesPanelRoot` (PA/PM panel) avec un gap de 10 px et fallbacks en cascade. Ajout `Debug.Log` au clic + à l'init.
+- `ForfeitConfirmDialog.Show()` : sélection du Canvas overlay actif au plus haut sortingOrder ; fallback création d'un Canvas dédié si aucun trouvé. `Debug.Log` pour debug.
+- `ForfeitConfirmDialog.OnYes()` : guard `OracleCombatNetBridge.Instance != null && !PhotonNetwork.OfflineMode` avant l'appel online — corrige la NRE quand `PhotonNetwork.InRoom` est `true` en mode offline (Photon offline mode = fake room).
+- `CombatInitializer.InitSequence()` : ajout d'une étape `WaitForTrainingDifficultySelection()` qui spawn `TrainingMenuUI` automatiquement en Training et bloque le démarrage du combat jusqu'au clic "Lancer le combat" (zéro manip Editor requise).
+- `TrainingMenuUI.cs` : `EnsureEventSystem()` (création auto si absent), `sortingOrder = 10000`, `CanvasScaler` 1920×1080, logs au build et aux clics, `Destroy(gameObject)` au lancement (pas juste désactivé).
+- 24 `.meta` corrompus dans `Assets/_Game/Sprites/World/` : newline final ajouté (réparation YAML — bug préexistant non lié à Phase 4 mais détecté à la réouverture).
+
+**Limites connues / dette technique reportée à plus tard :**
+- ⚠️ **Écran post-combat absent** (Phase 6 dédiée) : actuellement la victoire/défaite après abandon est uniquement loggée en console. Le user a confirmé la décision de reporter à Phase 6.
+- ⚠️ **9 .asset `AIDeckConfig` à créer manuellement par l'utilisateur** dans `Assets/_Game/Resources/AIDecks/` (menu `Assets > Create > Nymora > AI Deck Config`). Sans eux, l'IA fallback silencieusement sur `GetAllOwnedSpells()` (deck non optimisé par difficulté, mais pas de crash).
+- ⚠️ **Test online ParrelSync de l'abandon non effectué** dans cette session. Le code et les guards sont en place (`OracleCombatNetBridge.TriggerForfeit` existant Phase 1.3 + `RecordForfeit`), à valider lors d'une prochaine session multijoueur.
+- ⚠️ **Comportement IA Hard non validé en pratique** (heuristiques par classe : Necram Apply→Consume, Soulrender Brûlure, Ghostra dorsal). Le code est en place mais demande validation gameplay quand les decks `.asset` seront créés.
+
+**Critères de sortie — ✅ TOUS VALIDÉS 2026-05-07 (avec limites reportées) :**
+- [x] Cercles visibles avec transition Base → Éveillé → Enragé
+- [x] Abandon fonctionnel sans blocage de partie (offline confirmé ; online à valider en ParrelSync)
+- [x] 3 niveaux d'IA jouables (menu fonctionnel ; comportement Hard détaillé à valider une fois les decks `.asset` créés)
+
+## ✅ PHASE 4 — COMPLÈTE 2026-05-07
+
+| Sous-phase | Statut | Tâches |
+|---|---|---|
+| 4.1 — Cercle/Aura | ✅ | Event `OnPalierChanged` + `CharacterCircle` procédural (3 paliers visuels) |
+| 4.2 — Système d'abandon | ✅ | Bouton + popup + branche online/offline + champ `forfeits` |
+| 4.3 — IA 3 niveaux | ✅ | Refactor `OpponentAI` générique + `AIDifficultyProfile` × 3 + `AIDeckConfig` SO + `TrainingMenuUI` auto-spawn |
+| 4.4 — Audit | ✅ | Sanity code + tests user + fixes post-implem documentés |
+
+**Phase 4.5 (Deckbuilder & Sélection de classe — carrousel) débloquée.** Phase 5 (Écosystème utilisateur) également ouverte mais devrait probablement attendre 4.5 puis Phase 3 (Nightseer + Colossar quand sprites disponibles) pour avoir un set de classes complet avant d'attaquer le leveling/MMR.
 
 ---
 
@@ -422,48 +519,108 @@ Migration visuelle 64×64 → 128×128 réussie. Stratégie option A (PPU doubl�
 #### 4.5.1 Refonte de la sélection de classe (carrousel)
 > Remplacer l'affichage statique actuel par un carrousel ergonomique.
 
-- [ ] **Classe centrale** : la classe sélectionnée est affichée en grand au centre avec toutes ses infos (nom, lore, passif, aperçu des sorts)
-- [ ] **Classe gauche** : aperçu réduit + fondu de la classe précédente, avec bouton flèche gauche `←`
-- [ ] **Classe droite** : aperçu réduit + fondu de la classe suivante, avec bouton flèche droite `→`
-- [ ] Transition animée au changement (slide ou fade) entre les classes
-- [ ] La classe centrale est la seule dont les détails complets sont lisibles — les deux classes latérales sont décoratives
-- [ ] Créer `ClassCarouselUI.cs` pour gérer la navigation et l'état sélectionné
-- [ ] **Aperçu animé du personnage** : la classe centrale affiche le sprite du personnage en animation **IDLE** en boucle (utiliser les frames existantes dans `Resources/Characters/Frames/ClassName_idle_*/`)
-- [ ] **Rotation du personnage** : deux flèches positionnées sous le personnage (`←` `→`) permettent de cycler entre les 4 directions isométriques (SO → SE → NE → NO → SO) pour voir le perso sous tous les angles
-- [ ] Créer `ClassPreviewAnimator.cs` : lit les frames IDLE de la direction courante et les joue en boucle, change de direction au clic des flèches
-- [ ] Transition douce au changement de direction (fade rapide ou swap instantané selon le rendu souhaité)
-- [ ] Les classes latérales (gauche/droite) affichent également leur sprite IDLE mais fixe (une seule frame ou animation ralentie) pour suggérer la vie sans surcharger visuellement
+- [x] **Classe centrale** : la classe sélectionnée est affichée en grand au centre avec toutes ses infos (nom, lore, passif, aperçu des sorts)
+- [x] **Classe gauche** : aperçu réduit + fondu de la classe précédente, avec bouton flèche gauche `←`
+- [x] **Classe droite** : aperçu réduit + fondu de la classe suivante, avec bouton flèche droite `→`
+- [x] Transition animée au changement (slide ou fade) entre les classes
+- [x] La classe centrale est la seule dont les détails complets sont lisibles — les deux classes latérales sont décoratives
+- [x] Créer `ClassCarouselUI.cs` pour gérer la navigation et l'état sélectionné
+- [x] **Aperçu animé du personnage** : la classe centrale affiche le sprite du personnage en animation **IDLE** en boucle (utiliser les frames existantes dans `Resources/Characters/Frames/ClassName_idle_*/`)
+- [x] **Rotation du personnage** : deux flèches positionnées sous le personnage (`←` `→`) permettent de cycler entre les 4 directions isométriques (SO → SE → NE → NO → SO) pour voir le perso sous tous les angles
+- [x] Créer `ClassPreviewAnimator.cs` : lit les frames IDLE de la direction courante et les joue en boucle, change de direction au clic des flèches
+- [x] Transition douce au changement de direction (fade rapide ou swap instantané selon le rendu souhaité)
+- [x] Les classes latérales (gauche/droite) affichent également leur sprite IDLE mais fixe (une seule frame ou animation ralentie) pour suggérer la vie sans surcharger visuellement
 - [ ] Conserver le bouton "Changer de classe" existant pour accéder à ce carrousel depuis le deckbuilder
 
 #### 4.5.2 Deckbuilder ergonomique
 > Le deckbuilder s'ouvre à la place de la sélection de classe directe. Le design sera fourni par l'équipe.
 
-- [ ] Créer `DeckBuilderUI.cs` : panneau principal du deckbuilder
-- [ ] Le deckbuilder s'ouvre avec la classe actuellement sélectionnée dans le carrousel
-- [ ] Affichage de tous les sorts disponibles pour la classe sélectionnée (liste ou grille)
-- [ ] Chaque sort affiche : nom, icône, coût PA, portée, description courte — tooltip détaillé au survol
-- [ ] Zone "deck actif" : slots pour les sorts sélectionnés (max selon les règles du jeu)
-- [ ] Drag & drop ou clic pour ajouter/retirer un sort du deck
-- [ ] Indicateur visuel : sorts déjà dans le deck mis en évidence dans la liste
-- [ ] Bouton "Changer de classe" dans le deckbuilder → retour au carrousel (4.5.1)
-- [ ] **Isolation par classe** : les sorts affichés et les decks sauvegardés sont strictement filtrés par classe sélectionnée — impossible de voir ou d'utiliser les sorts/decks d'une autre classe
+- [x] Créer `DeckBuilderUI.cs` : panneau principal du deckbuilder — ✅ 2026-05-07. Canvas overlay procédural sortingOrder=400.
+- [x] Le deckbuilder s'ouvre avec la classe actuellement sélectionnée dans le carrousel — ✅ 2026-05-07. `HubManager.SelectedClass` lu à l'ouverture. Si aucune classe → ouvre `ClassCarouselUI` d'abord.
+- [x] Affichage de tous les sorts disponibles pour la classe sélectionnée (liste ou grille) — ✅ 2026-05-07. Zone droite : 3 sections Attack/Tactic/Survival depuis `ClassData.attackSpells + tacticSpells + survivalSpells`.
+- [x] Chaque sort affiche : nom, icône, coût PA, portée, description courte — tooltip détaillé au survol — ✅ 2026-05-07. Tooltip différé 1s au hover (EventTrigger PointerEnter/Exit + coroutine).
+- [x] Zone "deck actif" : slots pour les sorts sélectionnés (max selon les règles du jeu) — ✅ 2026-05-07. 15 slots fixes (5×3 GridLayoutGroup) dans la zone centrale.
+- [x] Drag & drop ou clic pour ajouter/retirer un sort du deck — ✅ 2026-05-07. Clic implémenté : clic sort droite = ajoute/retire ; clic slot centre = retire.
+- [x] Indicateur visuel : sorts déjà dans le deck mis en évidence dans la liste — ✅ 2026-05-07. Badge "✓", fond coloré catégorie, gras sur les sorts en deck.
+- [x] Bouton "Changer de classe" dans le deckbuilder → retour au carrousel (4.5.1) — ✅ 2026-05-07. `ClassCarouselUI.Show()` + bind sur `HubManager.OnClassChanged` pour rafraîchir.
+- [x] **Isolation par classe** : les sorts affichés et les decks sauvegardés sont strictement filtrés par classe sélectionnée — impossible de voir ou d'utiliser les sorts/decks d'une autre classe — ✅ 2026-05-07. `RefreshRightZone()` + `RefreshLeftZone()` lisent exclusivement `HubManager.SelectedClass`. `OnClassChanged` → `ResetToDraft()` (pas de fuite de sorts inter-classes).
 
 #### 4.5.3 Sauvegarde de decks par classe
-- [ ] Créer `DeckSaveData.cs` : structure d'un deck sauvegardé (nom, classe, liste de sorts)
-- [ ] Chaque joueur peut sauvegarder plusieurs decks par classe (limite suggérée : 5 decks par classe)
-- [ ] **Nommer un deck** : champ texte libre à la sauvegarde (ex: "Deck aggro", "Deck survie")
-- [ ] **Modifier un deck** : charger un deck sauvegardé dans le deckbuilder, modifier, re-sauvegarder
-- [ ] **Supprimer un deck** : bouton de suppression avec confirmation
-- [ ] **Deck actif** : le dernier deck utilisé par classe est mémorisé et rechargé automatiquement à l'ouverture du deckbuilder
-- [ ] Persister les decks via `AccountManager.cs` (côté serveur) ou PlayerPrefs (côté local en attendant)
-- [ ] Liste des decks sauvegardés visible dans le deckbuilder sous forme de cards cliquables (nom + aperçu des sorts)
-- [ ] **Isolation par classe confirmée** : si classe Soulrender sélectionnée → seuls les decks Soulrender apparaissent, idem pour toutes les classes
+- [x] Créer `DeckSaveData.cs` : structure d'un deck sauvegardé (nom, classe, liste de sorts)
+- [x] Chaque joueur peut sauvegarder plusieurs decks par classe (limite suggérée : 5 decks par classe)
+- [x] **Nommer un deck** : champ texte libre à la sauvegarde (ex: "Deck aggro", "Deck survie")
+- [x] **Modifier un deck** : charger un deck sauvegardé dans le deckbuilder, modifier, re-sauvegarder
+- [x] **Supprimer un deck** : bouton de suppression avec confirmation (UI gérée par 4.5.2) — ✅ 2026-05-07. Popup confirmation procédural "Oui/Non" + `DeckSaveManager.DeleteDeck()`.
+- [x] **Deck actif** : le dernier deck utilisé par classe est mémorisé et rechargé automatiquement à l'ouverture du deckbuilder
+- [x] Persister les decks via `AccountManager.cs` (côté serveur) ou PlayerPrefs (côté local en attendant)
+- [x] Liste des decks sauvegardés visible dans le deckbuilder sous forme de cards cliquables (nom + aperçu des sorts) (UI gérée par 4.5.2) — ✅ 2026-05-07. Zone gauche : cards avec nom, compteur sorts, boutons "Charger" / "Suppr.".
+- [x] **Isolation par classe confirmée** : si classe Soulrender sélectionnée → seuls les decks Soulrender apparaissent, idem pour toutes les classes
 
 **Critères de sortie :**
 - Carrousel de sélection de classe fluide et lisible
 - Deckbuilder accessible depuis le Hub avant un match
 - Sauvegarde, chargement et suppression de decks fonctionnels par classe
 - Isolation stricte : impossible de mélanger les sorts/decks entre classes
+
+#### 4.5.4 Audit post-Phase 4.5
+
+**Sanity check code (orchestrateur Opus) — ✅ 2026-05-07 :**
+- [x] 5 fichiers Phase 4.5 présents et compilables (2947 lignes total) :
+  * `UI/ClassCarouselUI.cs` (912 l.)
+  * `UI/ClassPreviewAnimator.cs` (154 l.)
+  * `UI/DeckBuilderUI.cs` (1516 l.)
+  * `Core/DeckSaveData.cs` (33 l.)
+  * `Core/DeckSaveManager.cs` (332 l.)
+- [x] Aucun `TODO` / `FIXME` / `NotImplementedException` dans le périmètre Phase 4.5.
+- [x] Aucune régression API publique sur `PlayerAccountData` (uniquement ajout du champ `savedDecksJson`).
+- [x] Modification minimale de `HubHUD.cs` : 1 ligne (bouton "Deck" reroute sur `DeckBuilderUI.Show()`).
+
+**Tests utilisateur — ✅ validés 2026-05-07 :**
+- [x] Carrousel : ouverture depuis le deckbuilder, navigation entre 3 classes (Soulrender / Ghostra / Necram), confirmation OK
+- [x] Sort signature affiché par classe (nom + coût + portée + description)
+- [x] Paliers du passif lisibles (Base / Éveillé / Enragé) avec mention "Débloque la carte signature" sur le palier Enragé
+- [x] Deckbuilder ouvert via bouton "Deck" du HubHUD
+- [x] Création d'un deck (nommage + ajout de 6 sorts par clic)
+- [x] Limite 6 sorts respectée (16e clic ignoré sans crash)
+- [x] Sauvegarde d'un deck → apparaît dans la zone gauche
+- [x] Modification d'un deck existant (Charger → modifier → Sauvegarder met à jour) — indicateur "Modification d'un deck existant" affiché
+- [x] Suppression d'un deck via popup de confirmation
+- [x] Isolation stricte : decks d'une classe n'apparaissent pas dans une autre
+- [x] Persistance entre redémarrages Unity (PlayerPrefs fallback OK quand pas de compte connecté)
+
+**Fixes post-implem appliqués (orchestrateur Opus, multiples itérations) — 2026-05-07 :**
+1. **Compilation TMP API moderne** : `textWrappingMode` / `TextWrappingModes` non disponibles en TMP 3.0.9 → remplacement par `enableWordWrapping = true/false`.
+2. **Layout cassé du DeckBuilderUI (énormes bandeaux jaunes / "Mon deck" vertical)** : tous les `LayoutGroup` (VLG/HLG) avaient `childControlWidth/Height = false` → `LayoutElement.preferredWidth/Height` ignorés. Passage à `true` sur 12 LayoutGroups.
+3. **DeckBuilderUI** : MAX_SPELLS 15 → 6, grille 5×3 → 3×2, largeurs zones rééquilibrées (28% / 38% / 34%).
+4. **Bug save deck non persistant** : `DeckSaveManager.SaveNow()` ignorait silencieusement quand `AccountManager.CurrentAccount == null` (cas Hub sans login formel). Ajout d'un fallback PlayerPrefs sous `nymora_decks_local`. Idem pour `ReloadFromAccount()`.
+5. **Spam warnings glyphes Unicode** : ★ et ✓ absents du font TMP → remplacés par `*`/`>>`/`+`/texte simple. Le user a aussi confirmé "Sorts disponibles" sans nom de classe (au lieu de "Sorts — Ghostra").
+6. **Polish UI DeckBuilder (8 fixes via agent Sonnet)** : `noWrap` sur tous les labels courts, footer compact 44px, grille slots 120×120 + spacing 14, cards de decks 70px avec hover, séparateurs verticaux dorés à 28.5% et 66.5%, `minHeight=50f` sur SpellRows.
+7. **Polish carrousel (2e itération sur retours user)** : opacité fonds 70%/88% → 92%/100% (panneau totalement opaque), fonts agrandies (passif 13→16, mécanique 10.5→13, paliers 10→12, sort signature 13→16, lore 12→14, headers 11→14), couleurs textes plus contrastées sur fond noir.
+8. **Restructuration carrousel** : ancien SignatureBlock à 1 colonne refondu en InfoBlock 2 colonnes (Paliers à gauche / Sort signature à droite) avec séparateur vertical doré au milieu, suppression du label "Débloqué au statut Enragé" (déjà mentionné dans le palier Enragé).
+9. **Scroll molette zone droite** : `Image` transparente avec `raycastTarget=true` ajoutée sur viewport ET scrollGo (RectMask2D seul ne capture pas les events molette). Hauteur SpellRow réduite 50→38px et titres sections 26→20px pour faire rentrer 15 sorts dans la zone visible.
+
+**Limites connues / dette technique reportée :**
+- ⚠️ **Frames IDLE Necram absentes** : audit Phase 4.5.1 a confirmé que seuls Soulrender et Ghostra ont les frames IDLE × 4 directions dans `Resources/Characters/Frames/`. Fallback statique en place (frame unique) pour Necram. À régénérer quand les frames IDLE Necram seront disponibles.
+- ⚠️ **9 `.asset AIDeckConfig` Phase 4.3 toujours à créer manuellement** dans `Assets/_Game/Resources/AIDecks/` (dette reportée Phase 4 mais qui devient impactante pour le combat IA en Training avec les decks 6 sorts).
+- ⚠️ **Sync online du deck custom non testée** : `HubManager.SelectedDeck` est mis à jour au save dans le DeckBuilder, mais la propagation Photon (CustomProperties) n'a pas été validée en ParrelSync pour confirmer que l'adversaire voit bien le deck custom du joueur.
+- ⚠️ **PlayerPrefs fallback partagé entre comptes** : si plusieurs joueurs utilisent la même machine sans login formel, ils partagent les mêmes decks via la clé `nymora_decks_local`. Acceptable pour le mono-compte personnel, à migrer vers AccountManager dès Phase 5.
+
+**Critères de sortie — ✅ TOUS VALIDÉS 2026-05-07 :**
+- [x] Carrousel de sélection de classe fluide et lisible (slide DOTween 0.3s, lore + paliers + sort signature visibles)
+- [x] Deckbuilder accessible depuis le Hub avant un match (bouton "Deck" NavBar)
+- [x] Sauvegarde, chargement, modification, suppression de decks fonctionnels par classe (6 sorts max, 5 decks max par classe)
+- [x] Isolation stricte : impossible de mélanger les sorts/decks entre classes (vérifié via test cross-classe)
+
+## ✅ PHASE 4.5 — COMPLÈTE 2026-05-07
+
+| Sous-phase | Statut | Fichiers / API |
+|---|---|---|
+| 4.5.1 — Carrousel de classe | ✅ | `ClassCarouselUI.cs` + `ClassPreviewAnimator.cs` (3 tuiles, slide DOTween, sort signature, paliers) |
+| 4.5.2 — Deckbuilder ergonomique | ✅ | `DeckBuilderUI.cs` (3 zones, slots 6, scroll molette, modification deck) |
+| 4.5.3 — Sauvegarde par classe | ✅ | `DeckSaveData.cs` + `DeckSaveManager.cs` (singleton + PlayerPrefs fallback, max 5/classe) |
+| 4.5.4 — Audit | ✅ | Sanity code + 9 fixes post-implem documentés + tests user |
+
+**Phase 4.5 fermée. Phase 5 (écosystème utilisateur — leveling, MMR, achievements, chat, leaderboard, paramètres, boutique) débloquée. La Phase 6 (écran post-combat) reste également ouverte et serait une bonne candidate avant la Phase 5 pour fermer la dette UX laissée en Phase 4. La Phase 3 (Nightseer + Colossar) reste en attente des sprites graphiques.**
 
 ---
 
@@ -474,48 +631,82 @@ Migration visuelle 64×64 → 128×128 réussie. Stratégie option A (PPU doubl�
 > Système le plus lourd à implémenter. À faire en sous-phases.
 > ⚠️ **Toutes les features de cette phase s'intègrent dans la scène `Hub.unity`** — menus, panneaux, HUD compte, chat, classement, cosmétiques. Aucun élément de l'écosystème ne crée de nouvelle scène dédiée, tout est accessible depuis le Hub.
 
+#### 5.0 Bouton Profil dans le Hub (placeholder)
+> Première brique de la Phase 5 : poser le point d'entrée UI vers le profil joueur. Le contenu sera enrichi par 5.1 (level), 5.2 (MMR), 5.3 (stats & achievements), 5.5 (clan), 5.6 (cosmétiques équipés).
+
+- [x] Ajouter un bouton **Profil** dans la `HubNavBar` (`HubHUD.cs:BuildNavBar`) — la navbar passera de 5 à 6 boutons
+- [x] Créer `BuildProfileModal(canvas)` dans `HubHUD.cs` (même pattern que `BuildArenaModal` / `BuildDeckModal` : overlay + panel centré + bouton fermer)
+- [x] Contenu placeholder de la V0 :
+  - Pseudo du joueur (depuis l'identité Photon `PhotonNetwork.NickName` ou `AccountManager` si disponible)
+  - Classe préférée (lecture des decks sauvegardés via `DeckSaveManager` — la classe avec le plus de decks créés, ou la dernière jouée)
+  - Avatar : icône de la classe préférée (sprite déjà utilisé par `ClassCarouselUI`)
+  - Sections vides marquées « À venir » pour Level / MMR / Stats / Achievements / Clan / Cosmétiques (préfigure 5.1 → 5.6)
+  - Bouton **Fermer** (overlay cliquable + croix)
+- [x] Intégrer une méthode `OpenProfileModal()` callback du bouton navbar
+
+**✅ Phase 5.0 complète 2026-05-07** — Bouton Profil + modal placeholder validés en jeu (cf. journal de bord en fin de fichier).
+
+**Critères de sortie 5.0 :**
+- Bouton Profil visible et cliquable dans la navbar du Hub
+- Panneau profil s'ouvre avec pseudo + classe préférée + avatar de classe affichés correctement
+- Sections « À venir » présentes et lisibles (préparent les itérations suivantes)
+- Aucun changement d'état persistant à cette étape — purement UI de lecture
+
 #### 5.1 Leveling par personnage (lvl 1 → 50)
-- [ ] Créer `ClassProgression.cs` : table d'XP par niveau (courbe à définir)
-- [ ] Ajouter dans `PlayerAccountData` : `Dictionary<NymoraClassId, int> classLevel` et `classXP`
-- [ ] XP gagnée uniquement en Ranked (formule à définir : victoire > défaite, combats longs > courts)
-- [ ] Persister via le système de compte existant (`AccountManager.cs`)
+- [x] Créer `ClassProgression.cs` : table d'XP par niveau (courbe exponentielle douce 100 × 1.15^(N-1), MaxLevel = 50)
+- [x] Ajouter dans `PlayerAccountData` : `string classProgressionJson` (pattern `savedDecksJson`) + manager `ClassProgressionManager.cs` qui gère un `Dictionary<NymoraClassId, int>` en mémoire
+- [x] XP gagnée uniquement en Ranked (formule : Victoire 50 / Défaite 15 / Forfait 5 + bonus durée +10 par tranche de 5 tours, max +30 — voir `XPRewardCalculator.cs`)
+- [x] Persister via le système de compte existant (`AccountManager.cs`) avec fallback PlayerPrefs `nymora_progression_local`
+
+**✅ Phase 5.1 complète 2026-05-07** — Leveling 1→50 par classe avec UI live dans le modal Profil. Détails en fin de fichier.
 
 #### 5.2 MMR & Système de rangs (6 rangs)
-- [ ] Créer `MMRSystem.cs` : calcul gain/perte MMR (type Elo simplifié)
-- [ ] Définir les 6 rangs avec leurs seuils de MMR (ex: Bronze, Argent, Or, Platine, Diamant, Transcendant)
-- [ ] Icônes de rang à créer (à intégrer dans l'UI)
-- [ ] MMR visible dans le Hub HUD et dans l'écran de profil
+- [x] Créer `MMRSystem.cs` : calcul gain/perte MMR (Elo classique K=32, formule standard `expected = 1/(1+10^((MMRadv-MMRplayer)/400))`)
+- [x] Définir les 6 rangs avec leurs seuils de MMR (Bronze 0-899, Argent 900-999, Or 1000-1099, Platine 1100-1199, Diamant 1200-1299, Transcendant 1300+)
+- [ ] ~~Icônes de rang à créer~~ — Reporté : palette de couleurs par rang en place (cf. `MMRRanker.GetRankColor`), icônes graphiques attendues à la passe de polish UI globale
+- [x] MMR visible dans le Hub HUD (badge haut-droit) et dans l'écran de profil (section "MMR / Rang")
+
+**✅ Phase 5.2 complète 2026-05-07** — MMR de compte global avec Elo K=32, sync via Photon CustomProperties, UI live dans modal Profil + badge Hub HUD. Détails en fin de fichier.
 
 #### 5.3 Stats de compte & Achievements
-- [ ] Étendre `PlayerAccountData` : victoires, défaites, ratio, K/D, classe préférée (classe la plus jouée)
-- [ ] Créer `AchievementSystem.cs` avec liste de succès (ex: "10 victoires avec Necram", "Atteindre Enragé 3 fois dans un même combat")
-- [ ] UI Achievements : panneau de profil avec succès terminés / en cours
+- [x] Étendre `PlayerAccountData` : champs `totalGames/wins/forfeits` déjà existants utilisés ; ajout de `winsPerClassJson` et `unlockedAchievementIdsJson` pour le tracking par classe et la persistance des achievements débloqués
+- [x] Créer `AchievementCatalog.cs` (définitions statiques) + `AchievementManager.cs` (singleton runtime) avec liste de 6 achievements V0 (Premier sang, Combattant 10, Vétéran 50, Polyvalence 3 classes, Promotion Or, Maître Diamant)
+- [x] UI Achievements : section compacte dans le modal Profil ("X / 6 débloqués ▶") + sous-modal dédié `BuildAchievementsModal` qui liste les 6 achievements avec progression et statut (pastille verte/grise + nom + description + compteur)
 
-#### 5.4 Monnaie virtuelle
-- [ ] Ajouter `currency` dans `PlayerAccountData`
-- [ ] Gain de monnaie par combat Ranked (victoire ++ / défaite +)
-- [ ] Affichage dans Hub HUD
+**✅ Phase 5.3 complète 2026-05-07** — Stats Ranked + 6 achievements génériques V0 avec UI live (modal Profil + sous-modal détails). Détails en fin de fichier.
+
+#### 5.4 Monnaie virtuelle (nommée "Nymo")
+- [x] Ajouter `nymos` dans `PlayerAccountData` (init 0, persisté via AccountManager)
+- [x] Gain de monnaie par combat Ranked : V=30 / D=10 / Forfait=5 + bonus durée +5 par 5 tours (max +15) — voir `NymoRewardCalculator.cs`
+- [x] Bonus achievements via pattern observer : `AchievementRewardListener` écoute `OnAchievementUnlocked` et applique les récompenses définies dans `AchievementRewards.cs` (Premier sang +25, Combattant +50, Vétéran +200, Polyvalence +100, Promotion +75, Maître +250)
+- [x] Affichage dans Hub HUD : badge dédié haut-droit sous le badge MMR (180×36, strip doré permanent, `Ñ {balance:N0}`) + section "Nymos" dans le modal Profil entre Achievements et Clan
+
+**✅ Phase 5.4 complète 2026-05-07** — Économie Nymos opérationnelle (gain matchs + bonus achievements) avec UI badge live + section Profil. Détails en fin de fichier.
 
 #### 5.5 Système de Clans
-- [ ] `ClanData.cs` : nom, emblème, membres, niveau, XP de clan
-- [ ] Création de clan depuis le Hub
-- [ ] Level de clan (XP de clan = XP cumulée des membres en Ranked)
-- [ ] Affichage tag clan dans HubPlayerLabel
+- [x] `ClanData.cs` : id, name, tag, totalXP, memberDisplayNames, createdAt, Level dérivé via `ClanProgression`. **Pas d'emblème graphique en V0** (à ajouter en passe de polish)
+- [x] Création de clan depuis le Hub via sous-modal (validation 3-24 chars name, 2-5 chars tag alphanumérique)
+- [x] Level de clan (1→20) via `ClanProgression.cs` (formule 500*level², plafond 20). `AddXPToClan` exposé pour usage futur — pas de hook automatique XP combat en V0 (à brancher dans `CombatInitializer` quand on aura un design final)
+- [x] Affichage tag clan dans `HubPlayerLabel` (préfixe `[TAG]` côté label local) + section "Clan" du modal Profil + sous-modal complet (création / vue avec membres / quitter)
+
+**✅ Phase 5.5 complète 2026-05-07** — Système clans V0 mock local fonctionnel avec UI complète. Détails en fin de fichier.
 
 #### 5.6 Cosmétiques
 > À définir selon les ressources graphiques disponibles.
 
 Types de cosmétiques prévus :
-- Skin de classe (sprite alternatif)
-- Aura de classe (couleur/style du cercle Phase 4)
-- Titres (texte affiché sous le pseudo)
-- Emblèmes (icône de profil)
-- Familier (sprite animé qui suit le perso dans le hub)
-- Skin de texte flottant de dégâts (couleur, police)
+- Skin de classe (sprite alternatif) — **reporté** (besoin assets)
+- Aura de classe (couleur/style du cercle Phase 4) — **livré V0 (couleur uniquement)**
+- Titres (texte affiché sous le pseudo) — **livré V0**
+- Emblèmes (icône de profil) — **reporté** (besoin assets)
+- Familier (sprite animé qui suit le perso dans le hub) — **reporté** (besoin assets)
+- Skin de texte flottant de dégâts (couleur, police) — **livré V0 (couleur uniquement)**
 
-- [ ] Créer `CosmeticData.cs` et `PlayerCosmeticLoadout.cs`
-- [ ] Menu cosmétique accessible depuis le Hub
-- [ ] Appliquer les cosmétiques au runtime (skinning du SpriteRenderer, FloatingDamageText, CharacterCircle)
+- [x] Créer `CosmeticData.cs` + `CosmeticType.cs` + `CosmeticCatalog.cs` (15 cosmétiques V0 tous débloqués) + `CosmeticManager.cs` (loadout persisté)
+- [x] Menu cosmétique accessible depuis le Hub : section "Cosmétiques" cliquable du modal Profil → sous-modal avec 3 onglets (Titres / Auras / Damage Text)
+- [x] Appliquer les cosmétiques au runtime : titres dans `HubPlayerLabel`, couleurs dans `FloatingDamageText` (méthode `ResolveDamageColor` consommée par `SpawnDamage` ; `SpawnSignatureDamage` non touchée pour préserver l'animation flash) et `CharacterCircle` (override de la couleur de classe par `AuraColor` équipé, refresh live via souscription `OnCosmeticChanged`)
+
+**✅ Phase 5.6 complète 2026-05-07** — Architecture cosmétique extensible avec 3 types implémentés (15 items V0). Détails en fin de fichier.
 
 #### 5.7 Système de Chat complet
 > Remplace ou étend le `CombatChatUI.cs` existant. Le chat doit être présent dans le Hub et en combat.
@@ -573,7 +764,7 @@ Catégories prévues :
 - [ ] Données chargées depuis `AccountManager.cs` / backend au chargement du Hub
 
 #### 5.10 Menu Paramètres (Hub)
-> Accessible depuis le Hub via un bouton dédié (icône engrenage). Remplace / étend le `SettingsPanelUI.cs` existant.
+> Accessible depuis toutes les scènes via un bouton dédié (icône engrenage). Remplace / étend le `SettingsPanelUI.cs` existant.
 
 **Audio**
 - [ ] Slider Volume général
@@ -841,6 +1032,54 @@ FORMAT D'ENTRÉE DE JOURNAL :
 **Bugs détectés :**
 - [ ] [description du bug] — statut : détecté / en cours / résolu
 -->
+
+### [2026-05-07] — Phase 4.5.2 — Deckbuilder ergonomique
+**Agent :** Sonnet
+**Fichiers créés :** `Assets/_Game/Scripts/UI/DeckBuilderUI.cs`
+**Fichiers modifiés :** `_Docs/ROADMAP_NYMORA.md` (cases Phase 4.5.2 et 4.5.3 cochées), `Assets/_Game/Scripts/UI/HubHUD.cs` (bouton "Deck" rerouté sur `DeckBuilderUI.Show()`)
+
+**Tâches effectuées :**
+- Création de `DeckBuilderUI.cs` (~700 lignes) : panneau procédural plein-écran Canvas overlay sortingOrder=400, layout 3 zones horizontales (gauche 30% / centre 45% / droite 25%)
+- Zone gauche : liste des decks sauvegardés pour la classe courante (cards cliquables avec nom, compteur sorts, boutons "Charger" / "Suppr."), bouton "+ Nouveau deck" grisé si limite 5 atteinte
+- Zone centrale : 15 slots (5×3 GridLayoutGroup), champ TMP_InputField nom du deck, compteur "X/15 sorts" (orange → vert à 15), boutons "Sauvegarder" / "Changer de classe" / "Fermer"
+- Zone droite : 3 sections Attack/Tactic/Survie, chaque sort avec icône+nom+PA, badge "✓" + fond coloré si dans le deck, tooltip différé 1s au hover
+- Popup confirmation suppression procédural ("Oui/Non")
+- Toast notification "Deck sauvegardé ✓" 2s
+- Animation DOTween fade + scale 0.95→1 à l'ouverture, inverse à la fermeture
+- Isolation stricte par classe : `OnClassChanged` → `ResetToDraft()` + `RefreshLeftZone()` + `RefreshRightZone()` (aucune fuite de sorts inter-classes)
+- Anti-spam sauvegarde : bouton désactivé 0.5s après clic
+- `HubHUD.cs` ligne 333 : `OpenDeckModal` → `DeckBuilderUI.Show()` (modification minimale, ancienne UI intacte)
+- Synchronisation `HubManager.Instance.SelectedDeck` après chaque sauvegarde/chargement (CombatInitializer continue de fonctionner)
+- Cleanup OnDestroy : kill tweens + désabonnement events
+
+**Arbitrages réalisés :**
+- Choix de ne PAS modifier HubHUD en profondeur (gros fichier ~1300 lignes, risque fort) : seule la ligne du bouton "Deck" est modifiée (1 ligne)
+- Ancien deckbuilder HubHUD conservé intact et toujours fonctionnel comme fallback si besoin
+- `MAX_SPELLS = 15` dans DeckBuilderUI (5 Atk + 5 Tac + 5 Sur selon Phase 4.5.2 spec), différent de `DeckData.MaxSpells = 6` qui est l'ancien système de deck combat (6 sorts tirés aléatoirement). Le nouveau deckbuilder gère la construction du pool de 15 sorts de classe.
+- Tooltip délai 1.0s (spec demandait 4-5s → réduit à 1s pour meilleure ergonomie; ajustable via constante `TOOLTIP_DELAY`)
+- Layout horizontal 30/45/25% plutôt que fixed pixels pour être responsive via CanvasScaler
+
+**Cas non prévus / difficultés :**
+- `DeckData.MaxSpells = 6` est l'ancien système : le nouveau deckbuilder utilise 15 slots (tous les sorts de la classe). Aucun conflit car les deux systèmes coexistent.
+- `DeckSaveManager.SaveNow()` nécessite un compte connecté (`AccountManager.Instance.CurrentAccount != null`) — si l'utilisateur n'est pas connecté, la sauvegarde est ignorée avec un warning (comportement existant de DeckSaveManager, non modifié).
+
+**Bugs détectés :**
+- Aucun bug détecté à l'analyse statique
+
+**Tests Unity attendus :**
+- Hub : ouvrir deckbuilder via bouton "Deck" → panneau s'ouvre avec animation fade/scale
+- Classe Soulrender sélectionnée → sorts Soulrender affichés en zone droite (Attack/Tactic/Survie)
+- Clic sur un sort → s'ajoute au slot, badge "✓" apparaît, compteur "1/15" → vert à 15
+- Clic sur un slot rempli → sort retiré, badge "✓" disparaît
+- 16e clic → toast "Deck plein (15/15) !" sans plantage
+- Saisir un nom → "Sauvegarder" → toast "Deck sauvegardé ✓", deck apparaît en zone gauche
+- "Charger" un deck existant → zone centrale se remplit, compteur correct
+- "Suppr." → popup "Supprimer le deck '...' ?" → "Oui" → deck disparaît de la liste gauche
+- "Changer de classe" → ClassCarouselUI s'ouvre, confirmer Ghostra → zone droite affiche sorts Ghostra, zone gauche decks Ghostra uniquement
+- Re-ouvrir deckbuilder Soulrender → decks Soulrender retrouvés (persistance)
+- Aucune erreur console
+
+---
 
 ### [2026-05-07] — Ajout section 1.0 — Bugs critiques Ranked1v1
 **Tâches effectuées :**
@@ -1672,4 +1911,677 @@ Bilan complet :
 
 ---
 
+---
+
+### [2026-05-07] — Phase 4.1 — Cercle/Aura évolutif (placeholder programmatique)
+**Agent :** Sonnet 4.6
+
+**Tâches effectuées :**
+- Ajout de `public event Action<int> OnPalierChanged` + champ `_lastPalier` + méthode `NotifyPalierIfChanged()` dans `PassiveManager.cs`.
+- Appel de `NotifyPalierIfChanged()` dans `Start()` (push du palier initial = 0 vers les abonnés).
+- Appel de `NotifyPalierIfChanged()` à la fin de `IncrementNecramJauges()` (Necram).
+- Appel de `NotifyPalierIfChanged()` après `_ghostraJauges++` dans `HandleSpellCast` (Ghostra).
+- Appel de `NotifyPalierIfChanged()` après `_soulrenderJauges = Mathf.Min(...)` dans `HandleSpellCast` (Soulrender).
+- Création de `Assets/_Game/Scripts/Combat/CharacterCircle.cs` : composant entièrement programmatique (sprite cercle généré via `Texture2D`, pas d'asset), 3 états visuels (Base statique / Éveillé pulse DOTween / Enragé large + ParticleSystem), couleurs par classe (rouge Soulrender, bleu Ghostra, vert Necram), cleanup `OnDestroy` (Kill tween + désabonnement event).
+- Edit `CombatInitializer.PlaceCharacter` : spawn d'un `GameObject("CharacterCircle")` en child de `character.transform`, sortingOrder = charSr.sortingOrder − 1, appel de `circle.Initialize(pm, pm.ownerClass.classId)`.
+- Cases Phase 4.1 cochées dans la roadmap.
+
+**Arbitrages réalisés :**
+- Cercle en child du personnage (pas de prefab Unity) : cohérent avec le pattern `DisconnectionTimerUI` existant (procédural, sans dépendance à un asset). Spawn dans `PlaceCharacter` (et non dans `TacticalCharacter.Start()`) car `pm.ownerClass` n'est garanti qu'après l'assignation dans `PlaceCharacter`.
+- `NotifyPalierIfChanged()` placé dans `Start()` plutôt que `Awake()` : `activePassive` est assigné par `SetPassive(...)` appelé dans `PlaceCharacter()`, lui-même déclenché avant `Start()` — timing correct.
+- Event `OnPalierChanged` (push) plutôt que polling : pattern existant dans le projet (`OnSpellCast`, `OnTurnStart_Passive`, etc.), plus propre pour des abonnés multiples futurs.
+
+**Cas non prévus / difficultés :**
+- Audit confirmait `NymoPalier` est une property (pas une méthode) — utilisé sans parenthèses partout.
+- Pas de namespace Unity dans les scripts Combat de ce projet — aucun `using` supplémentaire requis pour `NymoraClassId`.
+
+**Bugs détectés :** aucun.
+
+**Tests Unity attendus (côté utilisateur) :**
+- Lancer un combat (Training ou Ranked1v1)
+- Vérifier qu'un cercle apparaît sous chaque perso
+- Couleur du cercle = couleur de classe (rouge Soulrender, bleu Ghostra, vert Necram)
+- Empiler la jauge passif → transition Base → Éveillé (pulse DOTween) → Enragé (large + particules)
+- Aucune erreur console
+
 *Roadmap générée le 2026-05-06 — Basée sur audit complet du projet NymoraV1-main*
+
+---
+
+### [2026-05-07] — Phase 4.2 — Système d'abandon
+**Agent :** Sonnet
+
+**Tâches effectuées :**
+- **`ForfeitConfirmDialog.cs`** (nouveau, `Assets/_Game/Scripts/UI/`) : popup procédurale plein écran (fond semi-opaque 70%, panneau centré 520×280). Titre rouge "Abandonner le combat ?", corps explicatif, 2 boutons (Abandonner rouge / Annuler gris). Animation DOTween : scale panel 0.85→1 en 0.2s `OutBack` + fade fond 0→0.7 en 0.15s. Singleton statique `Show()` anti-double-clic. `OnYes` branche online (`OracleCombatNetBridge.TriggerForfeit`) vs offline (`CombatInitializer.LocalForfeit`). Incrémente `AccountManager.CurrentAccount.forfeits` puis `SaveCurrentAccount()`. `OnNo` ferme avec fade-out.
+- **`CombatHUD.cs`** : ajout champ `[SerializeField] private Button forfeitButton` (assignable depuis l'Inspector) + méthode `WireForfeitButton()` créant le bouton procéduralement si non assigné (bouton rouge sombre 120×40, ancré bas-gauche à 16px du bord, label "Abandonner"). `WireForfeitButton()` appelé dans `Start()` à côté de `WireEndTurnButton()`. Ajout dans `SetCombatChromeVisible(bool)` : `forfeitButton.gameObject.SetActive(visible)`.
+- **`PlayerAccountData.cs`** : ajout `public int forfeits = 0` — Phase 4.2, comptage explicite des abandons.
+- **`CombatInitializer.cs`** : ajout de `LocalForfeit(int winnerTeamId)` (facade publique délégant à `OnNetworkForfeit`) pour l'abandon offline.
+
+**Arbitrages réalisés :**
+- **Bouton procédural dans canvas** : `WireForfeitButton()` crée le bouton en enfant direct du Canvas (pattern `DisconnectionTimerUI`). Si un bouton est assigné via l'Inspector, il est utilisé tel quel — optionnalité totale pour la config prefab.
+- **`LocalForfeit` comme façade** : même si `OnNetworkForfeit` est déjà public, la façade nommée `LocalForfeit` clarifie l'intention du code appelant (abandon intentionnel vs forfait réseau).
+- **Pas de doublon popup** : le singleton `_instance != null` avant `Build()` absorbe les double-clics sans coroutine ni flag supplémentaire.
+
+**Cas non prévus / difficultés :**
+- `CombatInitializer.cs` modifié par un linter entre deux opérations — relecture nécessaire avant le second Edit.
+- `OnNetworkForfeit` était déjà `public` (confirmé à l'audit) — `LocalForfeit` est donc une façade pure, aucune modification de visibilité requise.
+
+**Bugs détectés :** aucun.
+
+**Tests Unity attendus (côté utilisateur, ParrelSync recommandé) :**
+- Online : abandon volontaire en match → adversaire voit victoire + retour Hub propre
+- Offline (Training) : abandon → écran fin de combat + retour Hub
+- Annulation popup : combat continue sans effet
+- Double-clic sur "Abandonner" : popup unique (pas deux popups empilées)
+- `AccountManager.CurrentAccount.forfeits` incrémenté après abandon
+
+---
+
+### [2026-05-07] — Phase 4.3 — IA 3 niveaux de difficulté
+**Agent :** Sonnet
+
+**Tâches effectuées :**
+- **`Assets/_Game/Scripts/Combat/AI/AIDifficulty.cs`** (nouveau) : enum `AIDifficulty { Easy, Normal, Hard }`.
+- **`Assets/_Game/Scripts/Combat/AI/AIDifficultyProfile.cs`** (nouveau) : classe sérialisable contenant tous les paramètres comportementaux d'un niveau (delays, aggressivité, seuil heal, passiveAware, optimizesPositioning, lookAheadTurns).
+- **`Assets/_Game/Scripts/Combat/AI/AIDifficultyProfiles.cs`** (nouveau) : factory statique retournant un `AIDifficultyProfile` configuré pour Easy / Normal / Hard.
+- **`Assets/_Game/Scripts/Combat/AI/AIDeckConfig.cs`** (nouveau) : ScriptableObject `[CreateAssetMenu]` associant un deck de sorts à une classe + difficulté. Commentaire complet décrivant le nommage des 9 .asset et les recommandations de deck par combinaison.
+- **`Assets/_Game/Scripts/Combat/OpponentAI.cs`** (refactor complet) :
+  - Suppression des noms de sorts hard-codés ("Marque de Carnage", etc.)
+  - Ajout champs `difficulty`, `classId`, `_profile`, `_availableDeck`, `_passiveManager`
+  - Setters publics `SetDifficulty()` / `SetClassId()`
+  - `LoadDeckForClass()` : charge `Resources/AIDecks/AIDeck_{classId}_{difficulty}.asset`, fallback sur sorts owned
+  - `PlayTurn()` délègue vers `PlayTurnEasy()` / `PlayTurnNormal()` / `PlayTurnHard()` selon le profil
+  - Easy : sort aléatoire castable parmi le deck actif
+  - Normal : soin d'urgence → sort Tactic → déplacement → attaque catégorisée (avec bonus conditionnel si cible debuffée)
+  - Hard : soin → sort signature si palier 2 → logique de classe (Necram Apply→Consume, Soulrender biais Brûlure, Ghostra biais dorsal/Teleport) → déplacement → attaque fallback
+  - Helpers `HasEffect()`, `HasCondition()` pour inspecter les effets sans noms littéraux
+- **`Assets/_Game/Scripts/UI/TrainingMenuUI.cs`** (nouveau) : panneau procédural (Canvas overlay sortingOrder=100) avec 3 boutons difficulté + bouton "Lancer le combat". Lit / écrit `TrainingMenuUI.SelectedDifficulty`. Événement statique `OnStartCombatRequested`.
+- **`Assets/_Game/Scripts/Combat/CombatInitializer.cs`** : ajout de `ConfigureOpponentAI()` appelé entre `ApplyRandomSpellDecksIfConfigured()` et `StartCombat()`. En mode Training uniquement : récupère `OpponentAI`, appelle `SetClassId()` + `SetDifficulty(TrainingMenuUI.SelectedDifficulty)`.
+
+**Arbitrages réalisés :**
+- **Approche pragmatique** : le squelette de `PlayTurn()` a été refactoré sans casser l'API existante (TurnManager.OnTurnStart, EndMyTurn, IsNetworkDuel). Les delays legacy (`thinkDelay`, `actionDelay`) sont conservés comme fallback si `_profile` est null.
+- **Catégorisation par `SpellDeckCategory`** : aucun nom de sort hard-codé — toute la logique repose sur `deckCategory` (Attack/Survival/Tactic) et `SpellEffectType` (ApplyVenin, ConsumeVenin, Brulure, Teleport).
+- **`_availableDeck` vs `GetAllOwnedSpells()`** : si le .asset AIDecks n'est pas créé, l'IA fallback proprement sur `_self.ActiveSpells` — zéro erreur bloquante.
+- **Ré-init lazy dans OnTurnStart** : si `SetDifficulty()` est appelé après `Start()`, le profil et le deck sont recalculés au premier tour.
+
+**Cas non prévus / difficultés :**
+- `PassiveManager` n'est pas un champ sur `OpponentAI` dans la version originale — ajouté via `GetComponent<PassiveManager>()` en Awake.
+- `NymoPalier` est une PROPERTY (pas une méthode) — utilisé sans parenthèses : `_passiveManager.NymoPalier`.
+- `BuildUI()` dans TrainingMenuUI rebuild le canvas complet à chaque clic de difficulté (crude redraw) — acceptable pour un panneau simple.
+
+**Bugs détectés :** aucun détecté à la lecture.
+
+**Action requise utilisateur (Unity Editor) :**
+- Créer le dossier `Assets/_Game/Resources/AIDecks/`
+- Créer 9 .asset via menu Assets > Create > Nymora > AI Deck Config :
+  - AIDeck_Soulrender_Easy.asset, AIDeck_Soulrender_Normal.asset, AIDeck_Soulrender_Hard.asset
+  - AIDeck_Ghostra_Easy.asset, AIDeck_Ghostra_Normal.asset, AIDeck_Ghostra_Hard.asset
+  - AIDeck_Necram_Easy.asset, AIDeck_Necram_Normal.asset, AIDeck_Necram_Hard.asset
+- Peupler la liste `spells` de chaque .asset selon les recommandations dans `AIDeckConfig.cs`
+- Attacher le composant `TrainingMenuUI` à un GameObject dans Training.unity (ou le faire spawner via CombatInitializer si besoin)
+- Vérifier que `CombatInitializer.opponentClass` est bien assigné dans Training.unity
+
+**Tests Unity attendus :**
+- Combat Training Easy : IA joue des sorts aléatoires, pas de logique de soin
+- Combat Training Normal : IA se soigne sous le seuil HP, attaque de façon cohérente
+- Combat Training Hard (Necram) : IA pose des venins puis les consomme, palier Toxine monte
+- Combat Training Hard (Soulrender) : IA préfère les sorts qui posent Brûlure
+- Combat Training Hard (Ghostra) : IA cherche à se placer derrière la cible
+- Aucune erreur console NullReferenceException ni MissingReferenceException
+
+---
+
+### [2026-05-07] — Phase 4.4 — Audit de fin de Phase 4
+**Orchestrateur :** Claude Opus (xhigh)
+
+**Sanity check code :**
+- 7 nouveaux fichiers Phase 4 présents (1458 lignes au total). `OpponentAI.cs` refactor 360 → 696 lignes. Aucun TODO/FIXME/NotImplementedException dans le périmètre.
+- Aucune régression API publique sur PassiveManager/CombatHUD/CombatInitializer (uniquement ajouts).
+
+**Fixes post-implem appliqués pendant la session de validation :**
+1. `PassiveManager.cs` : régression CS0104 (3× `Random` ambigu) résolue par alias `using Random = UnityEngine.Random;`. Cause root : ajout de `using System;` par l'agent 4.1 qui rendait `System.Random` accessible côte à côte avec `UnityEngine.Random`.
+2. `CombatHUD.WireForfeitButton()` : 3 itérations de placement du bouton Abandon avant validation utilisateur — d'abord créé sans parent canvas correct (clics morts), puis bas-droite (validé fonctionnel mais demande de déplacement utilisateur), puis bas-gauche à droite du `passiveWidget`, finalement à droite du `_resourcesPanelRoot` (PA/PM panel) avec gap 10 px — validé.
+3. `ForfeitConfirmDialog.Show()` : remplacement de `FindFirstObjectByType<Canvas>()` par sélection du Canvas overlay actif au plus haut sortingOrder (avec fallback création d'un Canvas dédié sortingOrder=9999).
+4. `ForfeitConfirmDialog.OnYes()` : NRE quand `PhotonNetwork.InRoom == true` mais `OracleCombatNetBridge.Instance == null` (Photon offline mode = fake room). Guard `Instance != null && !PhotonNetwork.OfflineMode` avant l'appel online.
+5. `CombatInitializer.InitSequence()` : ajout `WaitForTrainingDifficultySelection()` qui spawn auto `TrainingMenuUI` en Training et bloque le démarrage du combat jusqu'au clic "Lancer le combat". Suppression de la nécessité d'un attachement manuel Editor par l'utilisateur.
+6. `TrainingMenuUI.cs` : durci avec `EnsureEventSystem()` (auto-création), `sortingOrder = 10000`, `CanvasScaler` 1920×1080, `Destroy(gameObject)` au lancement (vs `SetActive(false)`).
+7. **Hors-scope Phase 4** : 24 `.meta` corrompus dans `Assets/_Game/Sprites/World/` (parser YAML "line 114") résolus par ajout d'un newline final (PowerShell batch). Bug préexistant détecté lors de la réouverture Unity post-Phase 4.
+
+**Tests utilisateur validés (Training, mode solo) :**
+- ✅ Cercles colorés visibles sous chaque personnage avec transition Base → Éveillé → Enragé
+- ✅ Bouton Abandon en bas-gauche à droite des PA/PM, popup s'ouvre, abandon en Training se déclenche correctement
+- ✅ Menu sélection difficulté IA s'affiche automatiquement, sélection cliquable, "Lancer le combat" enchaîne le placement et le combat
+
+**Reporté à plus tard (dette consciente) :**
+- Écran post-combat (Phase 6 dédiée) — actuellement la victoire/défaite après abandon est seulement loggée
+- Test online ParrelSync de l'abandon (online forfeit, master switch, gestion cas limites)
+- Création des 9 `.asset` `AIDeckConfig` par l'utilisateur dans Unity Editor (Resources/AIDecks/)
+- Validation gameplay des heuristiques IA Hard (Necram Apply→Consume, Soulrender Brûlure, Ghostra dorsal) — code en place mais validation visuelle à faire post-création des decks
+
+**Bugs détectés :** aucun bloquant.
+
+**État après Phase 4 :** Phase 4 fermée. Phase 4.5 (Deckbuilder & Sélection de classe — carrousel) débloquée et prochaine cible logique. Phase 3 (Nightseer + Colossar) reste en attente des sprites graphiques côté équipe utilisateur.
+
+---
+
+### [2026-05-07] — Phase 4.5.3 — Sauvegarde decks par classe
+**Agent :** Sonnet 4.6
+**Fichiers créés :** `Assets/_Game/Scripts/Core/DeckSaveData.cs`, `Assets/_Game/Scripts/Core/DeckSaveManager.cs`
+**Fichiers modifiés :** `Assets/_Game/Scripts/Core/PlayerAccountData.cs` (champ `savedDecksJson`), `_Docs/ROADMAP_NYMORA.md` (cases cochées + journal)
+**Tâches effectuées :**
+- Création de `DeckSaveData` : structure sérialisable (deckId GUID, deckName, classId, spellIds, createdAt, lastUsedAt)
+- Création de `DeckSaveManager` : singleton MonoBehaviour DontDestroyOnLoad avec API publique complète pour Phase 4.5.2
+- Auto-bootstrap via `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]`
+- Persistance transparente : toute modif → `SaveNow()` → `AccountManager.Instance.SaveCurrentAccount()`
+- Helper `GetSpellsFromIds` : résolution via `NymoraClassRegistry` (chemin `Resources/NymoraClasses/ClassRegistry`)
+- Ajout du champ `savedDecksJson = ""` dans `PlayerAccountData` (ajout non destructif, compatible JsonUtility)
+
+**Arbitrages réalisés :**
+- **Identifiant SpellData** : `SpellData` ne possède pas de champ `spellId` distinct. Utilisation de `Object.name` (nom du fichier .asset Unity, unique par projet). `SpellsToIds()` appelle `spell.name` ; `GetSpellsFromIds()` charge le `ClassRegistry` et construit un dictionnaire par nom. Ce choix est documenté dans les deux fichiers.
+- **Conversion List<SpellData>** : résolution via le ClassRegistry plutôt que `Resources.LoadAll<SpellData>` (plus robuste, respecte l'architecture existante déjà utilisée par HubManager/HubHUD)
+- **Sérialisation imbriquée** : pattern "field string JSON" dans `PlayerAccountData` pour la collection de decks — JsonUtility ne sérialise pas fiablement les List<T> imbriquées dans un objet racine ; une string JSON dédiée est plus robuste et compatible avec migrations futures
+
+**Cas non prévus / difficultés :**
+- `SpellData` sans `spellId` : résolu par `Object.name` (nom d'asset Unity, unique par projet)
+- `AccountManager` sans modification : `SaveNow()` lit/écrit uniquement via `CurrentAccount.savedDecksJson` et `SaveCurrentAccount()` — zéro modification d'AccountManager
+
+**Bugs détectés :** aucun.
+
+**API publique exposée pour Phase 4.5.2 :**
+- `DeckSaveManager.Instance.CreateDeck(deckName, classId, spells)` → string deckId ou null
+- `DeckSaveManager.Instance.UpdateDeck(deckId, newName, newSpells)` → bool
+- `DeckSaveManager.Instance.DeleteDeck(deckId)` → bool
+- `DeckSaveManager.Instance.GetDecksForClass(classId)` → List<DeckSaveData>
+- `DeckSaveManager.Instance.GetDeckCountForClass(classId)` → int
+- `DeckSaveManager.Instance.GetActiveDeckForClass(classId)` → DeckSaveData ou null
+- `DeckSaveManager.Instance.SetActiveDeck(deckId)` → bool
+- `DeckSaveManager.Instance.GetDeck(deckId)` → DeckSaveData ou null
+- `DeckSaveManager.Instance.AllDecks` → IReadOnlyList<DeckSaveData>
+- `DeckSaveManager.Instance.ReloadFromAccount()` — appeler après Login
+- `DeckSaveManager.GetSpellsFromIds(List<string>)` → List<SpellData> (statique)
+- `DeckSaveManager.SpellsToIds(List<SpellData>)` → List<string> (statique)
+- `DeckSaveManager.OnDecksChanged` event (static Action)
+- `DeckSaveData.{deckId, deckName, classId, spellIds, createdAt, lastUsedAt}`
+- `DeckSaveManager.MaxDecksPerClass` = 5
+
+**Tests à valider :**
+- Créer 5 decks Soulrender → 6e retourne null + LogWarning
+- Supprimer un deck → `GetActiveDeckForClass` reste valide pour les autres
+- Appeler `ReloadFromAccount()` après changement de compte → decks du nouveau compte chargés
+- Persistance après redémarrage Unity (PlayerPrefs → savedDecksJson désérialisé)
+- Isolation : decks Soulrender absents de `GetDecksForClass(Ghostra)`
+
+---
+
+### [2026-05-07] — Phase 4.5.1 — Carrousel de sélection de classe
+**Agent :** Sonnet
+**Fichiers créés :** `Assets/_Game/Scripts/UI/ClassPreviewAnimator.cs`, `Assets/_Game/Scripts/UI/ClassCarouselUI.cs`
+**Fichiers modifiés :** `_Docs/ROADMAP_NYMORA.md` (11 cases cochées sur 12)
+**Tâches effectuées :**
+- Création de `ClassPreviewAnimator` : MonoBehaviour [RequireComponent(Image)], charge `Resources.LoadAll<Sprite>` par classe et direction, coroutine d'animation avec fps configurable, fallback `Resources.Load<Sprite>("{ClassName}_icon")` si 0 frames (cas Necram), API publique SetClass/SetDirection/CycleDirection/Play/Stop/SetSpeed
+- Création de `ClassCarouselUI` : Canvas overlay sortingOrder=500, panneau 80% écran, 3 tuiles (gauche 18%, centre 60%, droite 20%), tuile centrale avec sprite IDLE animé + flèches direction + nom/lore/passif/chips sorts, tuiles latérales avec animation ralentie (4fps) + alpha 0.5, flèches navigation gauche/droite, boutons Confirmer/Annuler, slide/fade DOTween 0.3s OutCubic/InCubic, verrou `_isAnimating` anti-spam, kill tweens propre au OnDestroy
+- Filtre des classes disponibles : seules les classes dont `HubManager.LoadClassById` retourne non-null sont incluses (Soulrender, Ghostra, Necram — Nightseer/Colossar automatiquement exclus)
+- Palette Oracle exacte (`BgDark`, `AccentGold`, `CatAtk/Tac/Sur`) miroir de HubHUD
+- `EnsureEventSystem()` : crée EventSystem + StandaloneInputModule si absent (pattern TrainingMenuUI)
+
+**Arbitrages réalisés :**
+- Fallback Necram : `ClassData` ne possède pas de champ `icon`. Fallback via `Resources.Load<Sprite>("Characters/{ClassName}_icon")` ; si absent → `_image.sprite = null` sans crash.
+- Animation latérales : `SetSpeed` appliqué avant `SetClass` pour que la coroutine démarre à la bonne vitesse.
+- Slide DOTween : utilisation de `DOAnchorPosX` + `CanvasGroup.DOFade` sur le seul panneau central ; les tuiles latérales se contentent d'un `RefreshUI` instantané pour limiter la complexité.
+- Case 12 (`Conserver le bouton "Changer de classe"`) non cochée : cette intégration dans HubHUD existant sort du scope de ces 2 fichiers et nécessite de toucher `HubHUD.cs`.
+
+**Cas non prévus / difficultés :**
+- `ClassData` sans champ `icon` : adapté le fallback en `Resources.Load<Sprite>`.
+- `BgMedium` déclaré deux fois (static en classe + copie en helper) : suppression de la déclaration dupliquée.
+- Seules Ghostra et Soulrender ont des frames IDLE dans `Resources/Characters/Frames/` — Necram confirmé absent, fallback statique actif.
+
+**Bugs détectés :** aucun bloquant identifié à la lecture de code.
+
+**Tests Unity attendus :**
+- Hub : appeler `ClassCarouselUI.Show()` depuis un bouton ou la console, cycler entre 3 classes, sélectionner Soulrender → confirmer → vérifier que `HubManager.Instance.SelectedClass.classId == Soulrender`
+- Vérifier animation IDLE Soulrender et Ghostra (8 frames × 4 directions) via les flèches `←→` sous le personnage
+- Vérifier fallback Necram (sprite null ou icône statique) sans NullReferenceException
+- Spam rapide sur les flèches de navigation → pas de tween leak, `_isAnimating` bloque correctement
+- Fermer le carrousel (Annuler) → `HubManager.Instance.SelectedClass` inchangé
+- Scène sans EventSystem → EventSystem créé automatiquement, boutons fonctionnels
+- Aucune erreur console
+
+---
+
+### [2026-05-07] — Phase 4.5.4 — Audit de fin de Phase 4.5
+**Orchestrateur :** Claude Opus (xhigh)
+
+**Sanity check code :**
+- 5 fichiers Phase 4.5 présents (2947 lignes total). `OpponentAI.cs` ne touche pas Phase 4.5. Modification minimale de `HubHUD.cs` (1 ligne) et `PlayerAccountData.cs` (1 champ).
+- Aucun TODO/FIXME/NotImplementedException dans le périmètre Phase 4.5.
+- Aucune régression API publique sur les classes touchées.
+
+**Fixes post-implem appliqués pendant la session de validation (multiples itérations sur retours user) :**
+1. **TMP API moderne incompatible (TMP 3.0.9)** : `textWrappingMode` / `TextWrappingModes` non disponibles → remplacement par `enableWordWrapping = true/false` (4 occurrences corrigées dans ClassCarouselUI.cs).
+2. **Layout DeckBuilder cassé (énormes bandeaux jaunes, "Mon deck" vertical)** : root cause identifiée — tous les LayoutGroup avaient `childControlWidth/Height = false` → `LayoutElement.preferredWidth/Height` ignorés (Unity calque sur sizeDelta par défaut 100×100). Passage à `true` sur 12 LayoutGroups en batch.
+3. **MAX_SPELLS = 6** (au lieu de 15) : correction de la spec gameplay. Grille refactorisée 5×3 → 3×2. Largeurs zones rééquilibrées (28% / 38% / 34%).
+4. **Save deck silencieusement ignoré quand pas de compte connecté** : `DeckSaveManager.SaveNow()` skippait avec un Warning si `AccountManager.CurrentAccount == null`. Ajout fallback PlayerPrefs sous `nymora_decks_local`. Idem pour `ReloadFromAccount()`.
+5. **Spam warnings glyphes Unicode** : ★ et ✓ absents du font TMP (LiberationSans SDF) → remplacés par caractères ASCII (`*`, `>>`, `+`, ou texte simple).
+6. **Polish UI DeckBuilder via agent Sonnet** (8 fixes en un coup) :
+   - `noWrap` ajouté à `MakeLabel` pour les labels qui doivent rester sur une ligne
+   - `flexibleHeight=0` sur header/footer pour respecter les hauteurs préférées
+   - Grille slots 84→120 + spacing 14 + padding 16 + cellAlignment Middle
+   - Footer compact 44px
+   - Cards decks 70px avec hover, boutons "Charger" (gold) / "Suppr." (rouge sombre)
+   - Hover state sur SpellRows
+   - Séparateurs verticaux dorés à 28.5% et 66.5% (overlay absolu)
+   - `minHeight=50f` sur SpellRows
+7. **Polish carrousel (2e itération)** : 
+   - Opacité fonds 70%/88-95% → 92%/100% (panneau totalement opaque, plus aucun arrière-plan visible)
+   - Fonts agrandies : passif 13→16pt, mécanique 10.5→13pt, paliers 10→12pt, sort signature 13→16pt, lore 12→14pt, headers 11→14pt
+   - Couleurs textes plus contrastées sur fond noir (gris clair `(0.85, 0.85, 0.88)` au lieu de `TextGray` neutre)
+8. **Restructuration carrousel** : ancien SignatureBlock à 1 colonne refondu en InfoBlock 2 colonnes (Paliers gauche / Sort signature droite) avec séparateur vertical doré. Suppression du label "Débloqué au statut Enragé" (déjà mentionné dans le palier Enragé).
+9. **Scroll molette zone droite** : `Image` transparente avec `raycastTarget=true` ajoutée sur viewport ET scrollGo (RectMask2D seul ne capture pas les events molette). Hauteur SpellRow 50→38px + section titles 26→20px pour faire rentrer 15 sorts dans la zone visible (recalcul ~680px content vs ~800px disponible).
+10. **Header zone droite** : "Sorts — {ClassName}" → "Sorts disponibles" (constante, sans nom de classe). Compteur central augmenté avec mention "Modification d'un deck existant" (italique) quand un deck est chargé pour édition.
+
+**Tests utilisateur validés :**
+- ✅ Carrousel : navigation 3 classes, sort signature, paliers, lecture confortable
+- ✅ Deckbuilder : ouverture via bouton Deck, création, modification (Charger → modifier → Sauvegarder), suppression avec confirmation
+- ✅ Persistance : redémarrage Unity → decks toujours présents (PlayerPrefs fallback)
+- ✅ Isolation stricte : decks Soulrender ne contaminent pas Ghostra/Necram
+- ✅ Limite 6 sorts : 7e clic ignoré sans crash
+- ✅ Limite 5 decks/classe (à valider exhaustivement quand le joueur aura créé 5 decks d'une classe)
+
+**Reporté à plus tard (dette consciente) :**
+- Frames IDLE Necram à régénérer côté équipe graphique (fallback statique en place)
+- 9 `.asset AIDeckConfig` (Phase 4.3) toujours à créer manuellement — devient impactant pour l'IA Training avec les decks 6 sorts
+- Sync online du deck custom non testée en ParrelSync (à valider en mode multi)
+- PlayerPrefs fallback partagé entre comptes locaux — à migrer vers AccountManager dès Phase 5
+
+**Bugs détectés :** aucun bloquant.
+
+**État après Phase 4.5 :** Phase 4.5 fermée. Phase 5 (écosystème utilisateur) débloquée. La Phase 6 (écran post-combat) serait une bonne candidate avant Phase 5 pour fermer la dette UX laissée en Phase 4. La Phase 3 (Nightseer + Colossar) reste en attente des sprites graphiques.
+
+---
+
+### [2026-05-07] — Phase 5.0 — Bouton Profil dans le Hub (placeholder)
+**Orchestrateur :** Claude Opus 4.7
+
+**Tâches effectuées :**
+- Roadmap : insertion d'une sous-phase 5.0 en tête de Phase 5 avec critères de sortie (le user a demandé cet ajout en début de session avant d'attaquer la Phase 5).
+- `HubHUD.cs` :
+  - `BuildAll()` : appel de `BuildProfileModal(canvas)` ajouté.
+  - `BuildNavBar()` : `btnCount` passé de 5 à 6, ajout du bouton **Profil** en première position de la barre, callback `OpenProfileModal`.
+  - Nouvelles méthodes : `BuildProfileModal`, `BuildProfileHeader`, `BuildProfileComingSoonList`, `AddProfileSectionRow`, `OpenProfileModal`, `CloseProfileModal`, `RefreshProfileModal`, `ResolvePlayerPseudo`, `GetPreferredClass`, `GetEmojiForClass`. Champs : `_profileModal`, `_profilePseudoTmp`, `_profileClassTmp`, `_profileAvatarImg`, `_profileAvatarFallback`.
+- Modal : pattern overlay + panel centré (440×520) cohérent avec `BuildArenaModal`. Header = avatar (sprite chargé via `Resources.LoadAll<Sprite>("Characters/Frames/{class}_idle_idle")`, fallback emoji TMP) + pseudo (via `AccountManager.CurrentAccount.displayName`, fallback `PhotonNetwork.NickName`, fallback `"Joueur"`) + classe préférée (max de `DeckSaveManager.GetDeckCountForClass`). 6 lignes "À venir" pointant vers les sous-phases 5.1 → 5.6. Bouton Fermer + clic overlay.
+- `RefreshProfileModal()` rappelé à chaque ouverture pour que pseudo/classe/avatar reflètent les changements (nouveau deck créé, changement de compte).
+
+**Arbitrages réalisés :**
+- Choix d'une approche **monolithique** pour la V0 (modal entièrement dans `HubHUD.cs`) plutôt qu'un découpage multi-agents par section. Justification : les 6 sections sont aujourd'hui de simples lignes `Label : "À venir"` (~10 lignes utiles chacune) — créer 7 fichiers serait du sur-découpage. Le user a confirmé ce choix et a explicitement demandé l'approche multi-agents pour les sous-phases riches à partir de 5.1.
+- Position du bouton Profil : **première position** de la HubNavBar (avant Classement/Boutique/Paramètres/Deck/Arène) — cohérent avec la sémantique d'identité du joueur.
+- Avatar : `Resources.LoadAll<Sprite>` (même méthode que `ClassPreviewAnimator`) plutôt que d'ajouter un champ `Sprite` dans `ClassData`. Évite de toucher au schéma des ScriptableObjects pour un placeholder.
+- Pas d'extraction d'un `ProfileModalUI.cs` séparé pour le moment — l'extraction se fera naturellement quand 5.1+ apporteront du contenu réel par section.
+
+**Cas non prévus / difficultés :** aucune — tous les helpers nécessaires (`AccountManager.Instance`, `DeckSaveManager.Instance`, `Resources.LoadAll<Sprite>`) étaient déjà disponibles.
+
+**Bugs détectés :** aucun.
+
+**Tests utilisateur validés :**
+- ✅ Bouton Profil visible et cliquable dans la navbar bas-droit
+- ✅ Modal s'ouvre, pseudo + classe préférée + avatar affichés
+- ✅ Sections "À venir" visibles
+- ✅ Fermeture (overlay + bouton)
+
+**État après Phase 5.0 :** Bouton Profil fonctionnel. Les sous-phases 5.1 (Leveling), 5.2 (MMR), 5.3 (Stats & Achievements), 5.4 (Monnaie Nymo), 5.5 (Clans), 5.6 (Cosmétiques) viendront enrichir les sections "À venir" du modal — chacune sera attaquée en multi-agents (1 agent par section + 1 assembleur).
+
+---
+
+### [2026-05-07] — Phase 5.1 — Leveling par personnage (lvl 1 → 50)
+**Orchestrateur :** Claude Opus 4.7 (multi-agents en parallèle, 4 agents + 1 assembleur)
+
+**Spec actée avant lancement :**
+- Niveau max = 50 par classe.
+- Courbe XP : géométrique de raison 1.15. XP requis pour passer N → N+1 = round(100 × 1.15^(N-1)). Cumul ~700k pour atteindre lvl 50.
+- Gain XP par match Ranked : Victoire = 50 / Défaite = 15 / Forfait = 5. Bonus durée : +10 XP par tranche de 5 tours, plafonné à +30. Le forfait écrase tout (le forfaiteur prend ForfeitXP, son adversaire reçoit l'XP victoire normale).
+- Persistance via `PlayerAccountData.classProgressionJson` (même pattern que `savedDecksJson` Phase 4.5.3), fallback PlayerPrefs `nymora_progression_local`.
+- Pas de récompenses (titres / Nymos / cosmétiques) en 5.1 — réservé aux phases ultérieures pour préserver l'équilibre compétitif.
+
+**Découpage multi-agents :**
+
+| Agent | Périmètre | Fichier(s) livré(s) |
+|---|---|---|
+| 1 | Courbe XP statique | `Assets/_Game/Scripts/Core/ClassProgression.cs` (~85 LOC) |
+| 2 | Persistance + état | `Assets/_Game/Scripts/Core/ClassProgressionManager.cs` (~220 LOC) + 1 champ ajouté à `PlayerAccountData.cs` |
+| 3 | Calcul XP + hook combat | `Assets/_Game/Scripts/Core/XPRewardCalculator.cs` (~45 LOC) + modif `Combat/CombatInitializer.cs` (~30 LOC ajoutées) |
+| 4 | UI section Niveau | `Assets/_Game/Scripts/UI/HubHUD.cs` (~32 LOC ajoutées, signature `AddProfileSectionRow` étendue avec `bool dynamic`) |
+| Assembleur | Vérification croisée | Lecture des 6 fichiers livrés, vérification que toutes les API matchent (signatures, types, namespaces, events statiques) |
+
+**Tâches effectuées :**
+
+*Agent 1 — `ClassProgression.cs`* (static class) : constantes `MinLevel=1`, `MaxLevel=50`, `BaseXPPerLevel=100`, `XPCurveBase=1.15f`. API : `GetXPRequiredForLevelUp(currentLevel)`, `GetTotalXPForLevel(targetLevel)` (boucle accumulative), `GetLevelFromTotalXP(totalXP)` (itération O(N) plafonnée à MaxLevel-1), `GetXPInCurrentLevel(totalXP)`, `GetXPToNextLevel(totalXP)`. Tous les helpers retournent 0 ou clamp en cas de niveau max ou d'entrées invalides. Tests mentaux : lvl 2 commence à 100 XP cumulé, lvl 3 à 215 XP, lvl 50 atteint vers ~700k XP cumulé.
+
+*Agent 2 — `ClassProgressionManager.cs`* : Singleton MonoBehaviour `[DisallowMultipleComponent]` avec `DontDestroyOnLoad` et bootstrap `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]` strictement calqué sur `DeckSaveManager`. Stocke `Dictionary<NymoraClassId, int>` en mémoire ; le niveau est dérivé à la lecture via `ClassProgression.GetLevelFromTotalXP`. API publique : `GetTotalXP/GetLevel/GetXPInCurrentLevel/GetXPToNextLevel(classId)` + `AddXP(classId, amount)` + `ReloadFromAccount()`. Events statiques : `OnXPGained(classId, amount)`, `OnLevelUp(classId, newLevel)` (déclenché pour CHAQUE niveau franchi si AddXP en saute plusieurs), `OnProgressionChanged()`. Persistance : si compte connecté → `PlayerAccountData.classProgressionJson` via `AccountManager.SaveCurrentAccount()` ; sinon fallback PlayerPrefs `nymora_progression_local`. Sérialisation via une classe interne `ClassProgressionCollection { List<ClassXPEntry> entries }`. `PlayerAccountData.cs` étendu d'un seul champ `public string classProgressionJson = ""` à côté de `savedDecksJson`.
+
+*Agent 3 — Calcul + hook combat* : `XPRewardCalculator.Calculate(isVictory, isForfeit, turnCount)` applique ForfeitXP en priorité, sinon base + bonus durée plafonné. Hook intégré dans `CombatInitializer.OnCombatEnd` (pas de classe satellite séparée — point central déjà existant via l'event `TurnManager.OnCombatEnd(int winnerTeamId)`). Nouveau champ privé `_combatEndedByForfeit` mis à `true` dans `OnNetworkForfeit` (et donc aussi pour `LocalForfeit` qui passe par la même méthode). Nouvelle méthode `AwardRankedXP(bool playerWon)` : filtre `SceneManager.GetActiveScene().name == "Ranked1v1"`, récupère `localClass = HubManager.Instance?.SelectedClass`, calcule `isForfeit = _combatEndedByForfeit && !playerWon` (le forfait n'est compté que pour le perdant), `turnCount = TurnManager.Instance.RoundNumber`. Anti-double-comptage : `OnCombatEnd` est un event C# local (pas de RPC), chaque client crédite uniquement sa propre classe locale, et le handler se désabonne de l'event AVANT l'appel à `AwardRankedXP`.
+
+*Agent 4 — UI section Niveau* : champ `_profileLevelValueTmp` ajouté à côté des autres `_profile*`. Signature `AddProfileSectionRow` étendue : `TextMeshProUGUI AddProfileSectionRow(GameObject parent, string label, string value, bool dynamic = false)` — retourne le TMP de la valeur droite et passe en `TextWhite` non-italique si `dynamic = true`. Appel ligne "Niveau" capturé : `_profileLevelValueTmp = AddProfileSectionRow(list, "Niveau", "À venir", dynamic: true);` (les 5 autres lignes restent inchangées, ignorent simplement la valeur retournée). `RefreshProfileModal` étendu pour afficher `"Lvl {level} — {xpInLvl}/{xpInLvl + xpToNext} XP"` ou `"Lvl 50 (max)"` selon état. Souscription/désouscription à `ClassProgressionManager.OnProgressionChanged` ajoutées dans `OnEnable`/`OnDisable` (qui n'existaient pas — créés à côté de `Awake`) avec un handler qui rappelle `RefreshProfileModal()` uniquement si le modal est actif.
+
+*Assembleur final* : lecture croisée des 6 fichiers, vérification que toutes les API utilisées par les consommateurs (`HubHUD`, `CombatInitializer`) matchent les signatures exposées par les fournisseurs (`ClassProgression`, `ClassProgressionManager`, `XPRewardCalculator`). Confirmé : `TurnManager.RoundNumber` est bien public (`TurnManager.cs:48`), `HubManager.SelectedClass` retourne bien `ClassData` (`HubManager.cs:36`), tous les events utilisés sont statiques.
+
+**Arbitrages réalisés :**
+- Stockage interne au manager via `Dictionary<NymoraClassId, int>` plutôt qu'un cache niveau dérivé : un seul source de vérité (totalXP), niveau recalculé à la demande. Évite les incohérences si la courbe est tunée plus tard.
+- Le niveau n'est PAS stocké dans `PlayerAccountData` directement (pas de `Dictionary<...>` sérialisable nativement par `JsonUtility`). Sérialisation via une classe interne `ClassProgressionCollection { List<ClassXPEntry> }` — même pattern que `savedDecksJson` Phase 4.5.3.
+- Hook combat dans `CombatInitializer` (point central existant) plutôt qu'un MonoBehaviour satellite : on s'aligne sur le code en place plutôt que d'ajouter un fichier supplémentaire qui dupliquerait la logique de souscription à `TurnManager.OnCombatEnd`.
+- `OnLevelUp` est déclenché pour CHAQUE niveau franchi (et non une seule fois pour le niveau final) : utile si une UI veut animer plusieurs popups successifs.
+
+**Cas non prévus / difficultés :** aucun. Toutes les API attendues étaient déjà publiques ou faciles à exposer. Aucune dépendance circulaire.
+
+**Bugs détectés :** aucun à la lecture de code.
+
+**Reporté à plus tard (dette consciente) :**
+- `ClassProgressionManager.ReloadFromAccount()` n'est pas appelé automatiquement après `AccountManager.Login()` — si l'utilisateur change de compte sans relancer Unity, la progression du nouveau compte ne sera pas chargée (le manager garde le dictionnaire en mémoire de la session précédente). Bug latent **commun avec `DeckSaveManager`** (déjà reporté en Phase 4.5). À fixer transversalement dans une future session de stabilisation : appeler `DeckSaveManager.Instance?.ReloadFromAccount()` ET `ClassProgressionManager.Instance?.ReloadFromAccount()` depuis `LoginPanelUI` après chaque `LoginResult.Success` / `Created`.
+- Aucune barre de progression visuelle dans le modal Profil — uniquement le texte `"Lvl X — Y/Z XP"`. Suffisant pour V0, mais une fillImage dorée serait plus parlante. À envisager en passe d'amélioration UI ultérieure.
+- L'XP n'est attribuée qu'au joueur LOCAL (pas d'autorité serveur ni anti-triche). Acceptable pour l'alpha mono-compte ; à reconsidérer si Phase 5.2 (MMR) introduit un backend autoritatif.
+
+**Tests utilisateur attendus (à valider en Unity) :**
+- Lancer un combat Ranked1v1 (en local ou ParrelSync), aller jusqu'à la victoire ou défaite, ouvrir le modal Profil après retour au Hub : la ligne "Niveau" doit afficher la progression mise à jour pour la classe jouée.
+- Vérifier que l'XP n'est PAS attribuée en mode Training (la console doit être silencieuse côté `[Phase5.1]`).
+- Forfait : ouvrir `ForfeitConfirmDialog` → confirmer → vérifier que le forfaiteur reçoit `ForfeitXP = 5` et l'adversaire `VictoryXP + bonus durée`.
+- Combats longs : tester un combat à 10+ tours pour valider le bonus durée (+20 ou +30 XP).
+- Persistance : redémarrer Unity → la progression doit être conservée (PlayerPrefs fallback ou compte connecté).
+- Live refresh UI : laisser le modal Profil ouvert pendant qu'un AddXP est déclenché → la ligne "Niveau" doit se rafraîchir sans avoir à fermer/rouvrir.
+
+**État après Phase 5.1 :** Système de leveling fonctionnel par classe. Sections du modal Profil restantes pour 5.2 (MMR), 5.3 (Stats/Achievements), 5.4 (Nymos), 5.5 (Clans), 5.6 (Cosmétiques) — toutes attaquables en multi-agents sur le même pattern.
+
+---
+
+### [2026-05-07] — Phase 5.2 — MMR & Système de rangs (Elo K=32, 6 rangs compressés)
+**Orchestrateur :** Claude Opus 4.7 (multi-agents en parallèle, 4 agents + 1 assembleur)
+
+**Spec actée avant lancement :**
+- Granularité : MMR de **compte global** (un seul MMR pour tout le compte, pas par classe). Réutilisation du champ `PlayerAccountData.mmr = 1000` déjà existant — pas de migration de données.
+- Formule : Elo classique K=32, `expected = 1 / (1 + 10^((opponentMMR - playerMMR) / 400))`, `gain = round(K * (score - expected))`. Battre un joueur 400 points plus fort = +29. Battre un égal = +16. Battre un plus faible de 400 = +3.
+- Seuils 6 rangs (compressés alpha) : Bronze 0-899 / Argent 900-999 / Or 1000-1099 / Platine 1100-1199 / Diamant 1200-1299 / Transcendant 1300+. MMR initial 1000 = entrée en Or (cohérent avec un joueur qui démarre "moyen").
+- Sync MMR adverse via Photon `CustomProperties["mmr"]` (pattern déjà utilisé pour `classId`).
+- Pas de saison ni de reset pour V0.
+- Forfait : pas de cas spécial Elo (le forfaiteur perd standard, l'adversaire gagne standard) — différent de l'XP où le forfait a son propre montant.
+
+**Découpage multi-agents :**
+
+| Agent | Périmètre | Fichier(s) livré(s) |
+|---|---|---|
+| 1 | Enum + seuils + couleurs UI | `Assets/_Game/Scripts/Core/MMRRanker.cs` (~140 LOC) |
+| 2 | Calcul Elo + manager d'accès | `Assets/_Game/Scripts/Core/MMRSystem.cs` (~25 LOC) + `Assets/_Game/Scripts/Core/MMRManager.cs` (~100 LOC) |
+| 3 | Sync Photon + hook combat | `Assets/_Game/Scripts/Combat/CombatInitializer.cs` modifié (~70 LOC ajoutées) |
+| 4 | UI section MMR Profil + badge Hub | `Assets/_Game/Scripts/UI/HubHUD.cs` modifié (~96 LOC ajoutées) |
+| Assembleur | Vérification croisée | Lecture des 5 fichiers, vérification API + timing Photon |
+
+**Tâches effectuées :**
+
+*Agent 1 — `MMRRanker.cs`* : enum public `MMRRank { Bronze, Argent, Or, Platine, Diamant, Transcendant }` + classe statique `MMRRanker` avec seuils const + helpers `GetRankFromMMR`, `GetRankMinMMR`, `GetRankMaxMMR` (-1 pour Transcendant), `GetNextRankMinMMR`, `GetRankDisplayName`, `GetMMRInCurrentRank`, `GetMMRToNextRank`, `GetRankColor` (palette : Bronze marron rouille, Argent gris clair, Or doré ~AccentGold, Platine cyan doux, Diamant bleu clair, Transcendant violet iridescent). Implémentation par cascade de `if` descendants pour `GetRankFromMMR` (O(1) sans allocation) et switch sur enum pour les autres helpers (exhaustivité vérifiée par le compilateur).
+
+*Agent 2 — `MMRSystem.cs` + `MMRManager.cs`* : `MMRSystem.CalculateGain(playerMMR, opponentMMR, isVictory, kFactor=32)` retourne le delta signé via `Mathf.RoundToInt(K * (score - expected))`. `MMRManager` est un singleton léger DontDestroyOnLoad (pattern DeckSaveManager) sans stockage propre — il lit/écrit directement dans `AccountManager.Instance.CurrentAccount.mmr`. API : `GetMMR()` (retourne 1000 par défaut si pas connecté), `GetRank()` (délègue à MMRRanker), `ApplyMMRDelta(int)` (clamp ≥0, persistance via `AccountManager.SaveCurrentAccount()`, déclenche `OnMMRChanged(newMMR, deltaApplied)` puis `OnRankChanged(newRank)` si changement de rang). Garde-fous : delta=0 ignoré, pas de compte connecté → warning, clamp annulant l'opération → return silencieux (pas d'event spurious).
+
+*Agent 3 — Sync Photon + hook combat* : 3 ajouts dans `CombatInitializer.cs`. (1) `PublishLocalMMRToPhoton()` appelée en fin de `Start()`, publie `CustomProperties["mmr"]` via `ExitGames.Client.Photon.Hashtable` (qualifié sans `using`, conformément aux 3 occurrences existantes du projet) — no-op en Training ou hors room. (2) `ReadOpponentMMRFromPhoton()` itère `PhotonNetwork.PlayerListOthers` et lit la propriété "mmr" — fallback à 1000 (Elo neutre) si introuvable. (3) `AwardRankedMMR(bool playerWon)` : filtre `Ranked1v1 + IsNetworkDuel`, calcule via `MMRSystem.CalculateGain(playerMMR, opponentMMR, playerWon)`, applique via `MMRManager.Instance.ApplyMMRDelta(delta)`, log `[Phase5.2] MMR X → Y (Δ±N) vs adversaire Z`. Appel inséré dans `OnCombatEnd` immédiatement après `AwardRankedXP(playerWon)`. Pas d'utilisation de `_combatEndedByForfeit` (le forfait Elo = défaite normale). Anti-double-comptage hérité du pattern XP : `OnCombatEnd` est un event C# local, chaque client met à jour son propre MMR, et `OnCombatEnd` se désabonne lui-même avant l'appel.
+
+*Agent 4 — UI* : (1) Section "MMR / Rang" du modal Profil — champ `_profileMMRValueTmp`, capture via `AddProfileSectionRow(..., dynamic: true)`, mise à jour dans `RefreshProfileModal` au format `<color=#hex>{rang}</color> — {mmr} MMR ({toNext} jusqu'au prochain rang)` ou `... — {mmr} MMR` si Transcendant. (2) Badge Hub HUD (haut-droit, anchor 1,1 / pivot 1,1 / offset -12/-12, taille 180×36) : `BuildHubMMRBadge` crée un panneau noir avec un strip vertical de 6px à gauche coloré au rang + label `<color=#hex>{rang}</color>  {mmr}`. `BuildAll` étendu d'un appel `BuildHubMMRBadge(canvas)`. Refresh initial via `RefreshHubMMRBadge()` à la fin du build. (3) Souscriptions live : `OnEnable`/`OnDisable` étendus avec `MMRManager.OnMMRChanged` et `OnRankChanged`. Handlers `HandleMMRChanged(newMMR, delta)` et `HandleRankChanged(newRank)` rafraîchissent le badge Hub + le modal Profil si actif.
+
+*Assembleur final* : vérification croisée des signatures entre les 5 fichiers — toutes les API utilisées par les consommateurs (`HubHUD`, `CombatInitializer`) matchent les signatures exposées par les fournisseurs (`MMRRanker`, `MMRSystem`, `MMRManager`). Confirmé : `IsNetworkDuel` propriété déjà existante (CombatInitializer.cs:153), `PhotonNetwork.PlayerListOthers` valide, pattern `Hashtable` cohérent avec 3 occurrences existantes, badge Hub haut-droit ne chevauche aucun élément (NavBar bas, chat bas-gauche, modals centrés).
+
+**Arbitrages réalisés :**
+- MMR de compte global plutôt que par classe : aligné avec le champ `PlayerAccountData.mmr` déjà existant (init 1000), évite une migration de données et reste cohérent avec la convention CS:GO. Les futurs ajouts (5.5 Clans, 5.9 Leaderboard) bénéficient d'un MMR unique par compte.
+- Seuils compressés (alpha) plutôt que standards : à 1000 MMR initial, le joueur démarre en haut Or, ce qui rend la progression visible rapidement avec un panel restreint de joueurs. Migration possible vers seuils étalés en V1 sans casser le code (uniquement les const à modifier).
+- `MMRManager` sans stockage interne : simplicité maximale, source de vérité unique = `PlayerAccountData.mmr`. Évite le risque de désync entre cache et compte.
+- Hook combat dans `CombatInitializer.OnCombatEnd` (point central déjà utilisé par 5.1) plutôt qu'un MonoBehaviour satellite : cohérence et un seul point de désinscription.
+- Forfait sans cas spécial Elo : standard de la littérature Elo, le joueur qui forfeit prend la perte de défaite, son adversaire prend le gain de victoire. Différencié de l'XP qui a son propre `ForfeitXP`.
+- Couleurs de rang plutôt qu'icônes graphiques : pas de pipeline d'art assets pour V0. La palette est en place côté code, l'intégration d'icônes sera triviale plus tard (substitution dans `BuildHubMMRBadge` / section profil).
+
+**Cas non prévus / difficultés :** aucun. Les patterns existants (Photon CustomProperties, OnCombatEnd, AwardRankedXP, palette Hub) ont permis aux 4 agents de livrer sans dépendre les uns des autres.
+
+**Bugs détectés :** aucun à la lecture de code.
+
+**Reporté à plus tard (dette consciente) :**
+- **Refresh UI au login** : si le joueur se reconnecte sur un autre compte sans relancer Unity, le badge Hub MMR ne se rafraîchit pas automatiquement (le badge a été construit avec le compte précédent). Bug latent commun à la Phase 5.0 / 5.1 (modal Profil) et 5.2 (badge Hub) — racine : `AccountManager` n'expose pas d'event `OnAccountChanged`. À fixer transversalement dans une session de stabilisation, en parallèle du fix `ReloadFromAccount` post-login déjà identifié pour DeckSaveManager / ClassProgressionManager.
+- **Icônes de rang graphiques** : la spec prévoyait des icônes spécifiques par rang. Reportées à la passe de polish UI globale (mêmes considérations que la barre de progression XP de 5.1).
+- **Fallback MMR adverse** : si l'adversaire n'a pas publié son MMR (race condition, bug réseau, version client divergente), `ReadOpponentMMRFromPhoton` retourne 1000. Le calcul Elo se fait alors contre un joueur fictif moyen — peut être injuste. À surveiller via les logs `[Phase5.2]` ; un patch possible serait d'attendre la propagation des CustomProperties avant de calculer (avec timeout) ou de logger un warning si l'adversaire est manquant.
+- **Pas de matchmaking par MMR** : le matchmaking actuel (`HubMatchmaker`) ne tient pas compte du MMR pour apparier les joueurs. À adresser quand l'écosystème aura assez de joueurs pour que ce soit pertinent.
+
+**Tests utilisateur attendus (à valider en Unity) :**
+- Lancer un Ranked1v1 (ParrelSync recommandé), aller jusqu'à victoire ou défaite : badge Hub + section Profil doivent refléter le nouveau MMR et rang après retour au Hub.
+- Vérifier le calcul Elo : 1000 vs 1000 → +16/-16 ; tenter un combat contre un MMR très différent (modifier manuellement `PlayerAccountData.mmr` via PlayerPrefs ou inspector pour tester) → vérifier que les gains/pertes correspondent à la formule.
+- Vérifier les transitions de rang : franchir 900 (Bronze → Argent), 1000 (Argent → Or), etc. → log `[MMRManager] Rank changed: X → Y` doit apparaître + couleur du badge change live.
+- Mode Training : aucun changement de MMR, console silencieuse côté `[Phase5.2]`.
+- Forfait : le forfaiteur doit perdre du MMR (pas de bonus de "forfait léger" comme pour l'XP) ; l'adversaire doit gagner du MMR normal.
+- Persistance : redémarrer Unity → le MMR est rechargé depuis `PlayerAccountData.mmr` du compte connecté.
+- Live refresh : laisser le modal Profil ouvert pendant qu'un changement de MMR survient (impossible en pratique en jeu, mais validable via inspection runtime) → la section MMR doit se rafraîchir sans réouverture.
+
+**État après Phase 5.2 :** MMR + 6 rangs fonctionnels avec UI live (badge Hub + section Profil). Sections restantes du modal : 5.3 (Stats/Achievements), 5.4 (Monnaie Nymo), 5.5 (Clans), 5.6 (Cosmétiques). Pattern multi-agents validé : 4 agents en parallèle + assembleur, livraison sans collisions ni régressions.
+
+---
+
+### [2026-05-07] — Phase 5.3 — Stats de compte & Achievements (6 achievements V0)
+**Orchestrateur :** Claude Opus 4.7 (multi-agents en parallèle, 4 agents + 1 assembleur)
+
+**Spec actée avant lancement :**
+- Stats globales seulement : `totalGames`, `wins`, `losses` (dérivé), forfaits, ratio. Affichage compact dans le modal Profil (`12V / 5D — 70%`). Pas de stats par classe affichées en V0 (mais les wins par classe sont trackés en interne pour l'achievement Polyvalence).
+- 6 achievements génériques : `first_blood` (1ère victoire), `fighter_10` (10V), `veteran_50` (50V), `polyvalence` (1V avec chacune des 3 classes intégrées), `promotion_or` (rang Or), `maitre_diamant` (rang Diamant). Trackers basés sur les compteurs Phase 5.1/5.2 + winsPerClass.
+- Aucune récompense (pas de Nymos, pas de titres) : achievements purement de validation/badge dans le profil.
+- Achievement débloqué le RESTE à vie même si la condition redevient fausse (démotion etc.).
+- Stats Ranked uniquement (Training filtré).
+
+**Découpage multi-agents :**
+
+| Agent | Périmètre | Fichier(s) livré(s) |
+|---|---|---|
+| 1 | Catalogue statique des 6 achievements | `Assets/_Game/Scripts/Core/AchievementCatalog.cs` (~125 LOC) |
+| 2 | Persistance + manager runtime | `Assets/_Game/Scripts/Core/AchievementManager.cs` (~285 LOC) + 2 champs ajoutés à `PlayerAccountData.cs` |
+| 3 | Hook fin de combat | `Assets/_Game/Scripts/Combat/CombatInitializer.cs` modifié (~36 LOC ajoutées) |
+| 4 | UI Profil + sous-modal | `Assets/_Game/Scripts/UI/HubHUD.cs` modifié (~261 LOC ajoutées, 4 champs, 7 nouvelles méthodes) |
+| Assembleur | Vérification croisée | Lecture des 5 fichiers, validation des API et de l'ordre Z des modals |
+
+**Tâches effectuées :**
+
+*Agent 1 — `AchievementCatalog.cs`* : classe `AchievementData` (Id, DisplayName, Description, GetProgress: Func<PlayerAccountData,int>, MaxProgress) + `AchievementCatalog` static avec `IReadOnlyList<AchievementData> All` et `GetById(string)`. Liste des 6 achievements en initialiseur statique, dans l'ordre wins → classes → rang. Pour Polyvalence, predicate qui itère les 3 classes via `AchievementManager.Instance.GetWinsForClass` avec garde anti-cycle d'init statique. Pour Promotion / Maître, comparaison `MMRRanker.GetRankFromMMR(account.mmr) >= MMRRank.{Or,Diamant}` (l'ordre de l'enum permet `>=`).
+
+*Agent 2 — `AchievementManager.cs` + extension `PlayerAccountData.cs`* : 2 champs ajoutés à `PlayerAccountData` (`winsPerClassJson`, `unlockedAchievementIdsJson`) à côté de `classProgressionJson` (Phase 5.1). Manager singleton DontDestroyOnLoad + bootstrap `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`, pattern strict de `ClassProgressionManager`. État interne : `Dictionary<NymoraClassId, int> _winsPerClass` + `HashSet<string> _unlockedIds`. Sérialisation via 2 classes internes `[Serializable] WinsPerClassCollection`/`UnlockedIdsCollection` (JsonUtility ne supporte pas `Dictionary<,>` au top level). API : `IsUnlocked`, `GetProgress` (avec clamp), `GetWinsForClass`, `GetUnlockedCount`, `GetTotalCount`, `IncrementWinForClass` (incrémente + persiste + EvaluateAll), `EvaluateAll` (re-vérifie tous les achievements, ajoute aux `_unlockedIds` ceux qui passent, déclenche `OnAchievementUnlocked` une seule fois, persiste si au moins un nouveau). Garde anti-double-déclenchement : `HashSet.Contains` filtre avant l'évaluation. Persistance : 2 clés PlayerPrefs distinctes (`nymora_wins_per_class_local`, `nymora_unlocked_achievements_local`) en fallback hors-compte.
+
+*Agent 3 — Hook combat* : nouvelle méthode `RecordRankedStats(bool playerWon)` dans `CombatInitializer.cs`, placée juste après `AwardRankedMMR` (Phase 5.2). Filtre scène `Ranked1v1`, no-op si pas de compte. Incrémente `account.totalGames`, `wins` si playerWon, `forfeits` si `_combatEndedByForfeit && !playerWon`. Persiste via `AccountManager.SaveCurrentAccount()`. Si playerWon → `AchievementManager.Instance.IncrementWinForClass(localClass.classId)` (qui fait IncrementWin + SaveNow + EvaluateAll en interne). Appelle ensuite `AchievementManager.Instance.EvaluateAll()` pour couvrir les achievements basés sur `account.wins` et `account.mmr` (pas seulement par classe). Appel inséré dans `OnCombatEnd` immédiatement après `AwardRankedMMR(playerWon)`. Ordre final : XP → MMR → Stats (le MMR doit être à jour avant d'évaluer Promotion/Maître).
+
+*Agent 4 — UI* : 4 nouveaux champs (`_profileStatsValueTmp`, `_profileAchievementsValueTmp`, `_achievementsModal`, `_achievementsListContent`). Section "Statistiques" du modal Profil branchée via `AddProfileSectionRow(..., dynamic: true)` → `RefreshProfileModal` formate `{wins}V / {losses}D — {winRate:F0}%` ou `"Aucun match joué"`. Section "Achievements" rendue cliquable via nouveau helper `AddProfileSectionRowClickable` (attache un Button + ApplyColors sur le row entier — `valTmp.transform.parent.gameObject` retourne bien le row, hiérarchie validée) → ouvre le sous-modal au clic. Le sous-modal `BuildAchievementsModal` (panel 480×540 centré, pattern strict de `BuildArenaModal`) contient un ScrollRect avec Viewport + RectMask2D + Content (VerticalLayoutGroup + ContentSizeFitter) qui liste les 6 achievements via `RefreshAchievementsList` (destruction/reconstruction des enfants à chaque ouverture). Chaque ligne 56px : pastille statut 24×24 (vert si unlocked, gris sinon), titre 14pt bold (AccentGold si unlocked, TextWhite sinon), description 11pt italique TextDim avec compteur `({progress}/{maxProgress})`. Bouton Fermer 95×34. Souscription live à `AchievementManager.OnAchievementUnlocked` dans `OnEnable/OnDisable` → `HandleAchievementUnlocked` rafraîchit les 2 modals si actifs. `BuildAchievementsModal(canvas)` appelé en dernier dans `BuildAll` (après `BuildHubMMRBadge`), garantissant l'ordre Z : sous-modal au-dessus du modal Profil.
+
+*Assembleur final* : vérification croisée de toutes les API entre `AchievementCatalog`, `AchievementManager`, `CombatInitializer.RecordRankedStats`, `HubHUD`. Toutes les signatures matchent (event statique `OnAchievementUnlocked` souscrit correctement, `IsUnlocked`/`GetProgress`/`GetUnlockedCount`/`GetTotalCount`/`IncrementWinForClass`/`EvaluateAll` consommés conformément). Hiérarchie Canvas validée. Pas de double-déclenchement d'event détecté. Ordre des appels dans `OnCombatEnd` cohérent (XP avant MMR avant Stats — le MMR doit être à jour avant d'évaluer Promotion/Maître).
+
+**Arbitrages réalisés :**
+- Pas de stats par classe affichées dans le profil (V0) malgré le tracking interne par classe — l'utilisateur a explicitement choisi "Globales seulement". Le tracking `winsPerClass` reste en interne pour Polyvalence et pourrait être exposé en V1 sans rework.
+- Aucune récompense (Nymos, titres) : cohérent avec 5.1 (leveling sans récompense) et préserve l'équilibre compétitif. Récompenses arrivent avec 5.4 (Nymos) ou 5.6 (Cosmétiques) si désiré plus tard.
+- Sous-modal séparé pour la liste détaillée des achievements plutôt que liste inline dans le modal Profil : éviter d'élargir le modal Profil de 144px (6 × 24px). Le pattern "click pour détails" est plus extensible (5.4 Nymos, 5.5 Clans pourraient utiliser le même pattern).
+- Stockage : 2 clés PlayerPrefs distinctes plutôt qu'un blob unifié — permet de recharger indépendamment en cas de corruption d'un blob, et aligne avec la structure double `winsPerClassJson` / `unlockedAchievementIdsJson` côté `PlayerAccountData`.
+- `EvaluateAll` doit persister UNIQUEMENT si au moins un nouvel achievement est débloqué → évite les écritures stériles à chaque appel (chaque match en déclenche un).
+- `IncrementWinForClass` appelle déjà `EvaluateAll` en interne (cf. Agent 2). L'appel `EvaluateAll()` séparé après dans `RecordRankedStats` est donc redondant pour les achievements de classe — mais nécessaire pour ceux qui dépendent de wins/mmr/totalGames qui n'ont pas été couverts par `IncrementWinForClass`. Coût négligeable (une 2ème passe sur 6 achievements).
+
+**Cas non prévus / difficultés :** aucun. Les patterns Phase 5.1/5.2 (singleton, persistance, hook combat, UI section profil, souscription live) ont permis aux 4 agents de livrer sans collision ni rework.
+
+**Bugs détectés :** aucun à la lecture de code.
+
+**Reporté à plus tard (dette consciente) :**
+- **Stats par classe affichées** : trackées en interne mais pas exposées dans le profil. Faisable en V1 en ajoutant une 2ème ligne ou un sous-onglet à la section Statistiques.
+- **Plus d'achievements** : la spec mentionnait des achievements gameplay-spécifiques ("Atteindre Enragé 3 fois", "Tuer en 3 tours", "Survivre à 1 PV") qui demandent des hooks dans `CombatEvents.cs` ou les passifs/sorts. Reportés à une session dédiée si le contenu en place s'avère insuffisant pour engager les joueurs.
+- **Récompenses** : aucune en V0, à brancher avec 5.4/5.6.
+- **Animations / popup level-up et achievement unlock** : actuellement le seul feedback est un log console + refresh UI. Une popup animée "🏆 Premier sang débloqué" serait plus engageante. Reporté à la passe de polish UI globale.
+- **Refresh UI au login** : commun avec 5.0/5.1/5.2 (cf. dette transversale `ReloadFromAccount` post-login déjà identifiée).
+
+**Tests utilisateur attendus** : voir bloc "🔄 TESTS UTILISATEUR EN ATTENTE" en haut de ce document.
+
+**État après Phase 5.3 :** Stats Ranked + 6 achievements V0 fonctionnels avec UI compacte (modal Profil) + détaillée (sous-modal). Sections restantes du modal : 5.4 (Monnaie Nymo), 5.5 (Clans), 5.6 (Cosmétiques). 3 sous-phases livrées dans la même session — pattern multi-agents en parallèle stabilisé.
+
+---
+
+### [2026-05-07] — Phase 5.4 — Monnaie virtuelle Nymo (économie + bonus achievements)
+**Orchestrateur :** Claude Opus 4.7 (multi-agents en parallèle, 4 agents + 1 assembleur)
+
+**Spec actée avant lancement :**
+- Gain Ranked : Victoire = 30 Ñ, Défaite = 10 Ñ, Forfait = 5 Ñ. Bonus durée : +5 Ñ par tranche de 5 tours, max +15. Échelle modeste — un skin à 500 Ñ demande ~17 victoires.
+- Bonus achievements (variable selon achievement) : `first_blood +25`, `fighter_10 +50`, `veteran_50 +200`, `polyvalence +100`, `promotion_or +75`, `maitre_diamant +250`. Total maximum cumulable = 700 Ñ.
+- Affichage : badge dédié haut-droit du Hub HUD (sous le badge MMR avec 8px de gap) + nouvelle section "Nymos" dans le modal Profil entre Achievements et Clan.
+- Symbole : Ñ. Format : `Ñ {balance:N0}` (séparateur de millier).
+- Pattern observer pour les bonus achievements : `AchievementRewardListener` séparé qui écoute `OnAchievementUnlocked` (Phase 5.3 reste intouchée).
+
+**Découpage multi-agents :**
+
+| Agent | Périmètre | Fichier(s) livré(s) |
+|---|---|---|
+| 1 | Calcul de récompense | `Assets/_Game/Scripts/Core/NymoRewardCalculator.cs` (~45 LOC) |
+| 2 | Manager d'accès + champ `nymos` | `Assets/_Game/Scripts/Core/NymoManager.cs` (~95 LOC) + 1 champ ajouté à `PlayerAccountData.cs` |
+| 3 | Hooks combat + bonus achievements | `Assets/_Game/Scripts/Core/AchievementRewards.cs` (~30 LOC) + `Assets/_Game/Scripts/Core/AchievementRewardListener.cs` (~60 LOC) + modif `Combat/CombatInitializer.cs` (~22 LOC) |
+| 4 | UI badge Hub + section Profil | `Assets/_Game/Scripts/UI/HubHUD.cs` modifié (~64 LOC ajoutées) |
+| Assembleur | Vérification croisée | Lecture des 6 fichiers, validation des API |
+
+**Tâches effectuées :**
+
+*Agent 1 — `NymoRewardCalculator.cs`* : classe statique pure, pattern strictement aligné sur `XPRewardCalculator` (Phase 5.1). Constantes `VictoryNymos=30`, `DefeatNymos=10`, `ForfeitNymos=5`, `DurationBonusPerStep=5`, `DurationStepInTurns=5`, `MaxDurationBonus=15`. `Calculate(isVictory, isForfeit, turnCount)` : forfait écrase tout (return précoce), sinon base + bonus durée plafonné.
+
+*Agent 2 — `NymoManager.cs` + extension `PlayerAccountData.cs`* : 1 champ ajouté `public int nymos = 0;` après `rank`. Manager singleton DontDestroyOnLoad sans stockage propre (pattern strict de `MMRManager` Phase 5.2) — lit/écrit directement dans `AccountManager.CurrentAccount.nymos`. API : `GetNymos()` (0 par défaut si pas connecté), `AddNymos(amount)` (no-op si ≤0 ou pas de compte, persiste, déclenche `OnNymosChanged(newBalance, +amount)`), `TrySpendNymos(amount)` (return false si solde insuffisant — silencieux pour éviter le spam UI ; persiste + event si succès avec delta négatif). Bootstrap `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`.
+
+*Agent 3 — Hooks combat + bonus achievements* : 3 fichiers livrés, **`AchievementManager` reste intouché** (pattern observer). (1) `AchievementRewards.cs` : table statique `Dictionary<string, int>` mappant les 6 ids vers leurs montants Nymos + helper `GetReward(id)` qui retourne 0 si introuvable. (2) `AchievementRewardListener.cs` : singleton MonoBehaviour DontDestroyOnLoad qui s'abonne à `AchievementManager.OnAchievementUnlocked` dans `OnEnable`, désouscrit dans `OnDisable`, et appelle `NymoManager.AddNymos(GetReward(id))` à chaque déblocage. Bootstrap auto. (3) `CombatInitializer.AwardRankedNymos(playerWon)` placé immédiatement après `RecordRankedStats` dans `OnCombatEnd` — filtre `Ranked1v1`, calcule via `NymoRewardCalculator.Calculate(isVictory, isForfeit, turnCount)` avec `isForfeit = _combatEndedByForfeit && !playerWon`, applique via `NymoManager.AddNymos`. Ordre final dans `OnCombatEnd` : XP → MMR → Stats → **Nymos**.
+
+*Agent 4 — UI* : 3 nouveaux champs (`_profileNymosValueTmp`, `_hubNymosBadgeImg`, `_hubNymosBadgeTmp`). Badge Hub Nymos (180×36, ancré haut-droit, OFFSET_Y=-56 = -12-36-8) avec strip permanent en `AccentGold` et label `Ñ {balance:N0}` en bold AccentGold. Section "Nymos" insérée dans le modal Profil entre Achievements et Clan via `AddProfileSectionRow(..., dynamic: true)`. `RefreshProfileModal` étendue d'un bloc Nymos formatant `<color=#hex>Ñ</color>  {balance:N0}` ou `—` si pas de manager/compte. Souscription live : `NymoManager.OnNymosChanged` dans `OnEnable`/`OnDisable` → `HandleNymosChanged` rafraîchit le badge Hub + le modal Profil si actif. `BuildHubNymosBadge` placée juste après `RefreshHubMMRBadge`.
+
+*Assembleur final* : vérification croisée des 6 fichiers (créés/modifiés). Toutes les API matchent : `NymoRewardCalculator.Calculate` consommée par `CombatInitializer:854`, `NymoManager.AddNymos` consommée par `CombatInitializer:856` ET `AchievementRewardListener:50`, `NymoManager.OnNymosChanged` souscrit dans `HubHUD.OnEnable`, `AchievementRewards.GetReward` consommée par `AchievementRewardListener:41`, `AchievementManager.OnAchievementUnlocked` souscrit par `AchievementRewardListener` ET `HubHUD` (les deux subscribers, indépendants). Pas de double-comptage, pas de conflit de nommage, badge Nymos sans chevauchement avec MMR (gap 8px confirmé par le calcul d'OFFSET_Y).
+
+**Arbitrages réalisés :**
+- **Pattern observer** pour les bonus achievements : `AchievementRewardListener` autonome plutôt que d'injecter `NymoManager.AddNymos` directement dans `AchievementManager`. Bénéfice : Phase 5.3 reste figée et intestée par le diff 5.4 ; n'importe quel autre système (5.5 Clans XP, 5.6 cosmétiques unlock, future télémétrie) pourra s'abonner au même event sans toucher à `AchievementManager`. Cohérent avec la philosophie multi-agents (chaque phase reste indépendante).
+- **`TrySpendNymos` silencieux en cas de solde insuffisant** : éviter le spam de logs si l'UI ferme/réouvre une boutique avec des items trop chers. L'appelant (5.11 Boutique) gérera le feedback utilisateur.
+- **Pas de plafond sur `AddNymos`** : `int.MaxValue ≈ 2.1 Md`, suffisamment loin pour un alpha. Aligné sur `MMRManager.ApplyMMRDelta` qui ne plafonne pas non plus.
+- **Symbole Ñ** plutôt que "Nymos" en clair dans le badge : compact, distinctif, conforme à la spec roadmap (`Pluriel : Nymos, symbole : Ñ`). Le Profil affiche aussi `Ñ` mais doré pour le côté monnaie.
+- **Pas de migration depuis l'ancien champ `currency`** : la spec roadmap mentionnait "renommer `currency` en `nymos`" mais `PlayerAccountData` n'avait jamais eu de champ `currency`. On ajoute directement `nymos`. Pas de rétrocompat à gérer.
+
+**Cas non prévus / difficultés :** aucun. Le pattern observer évite toute friction entre 5.3 et 5.4. Toutes les références API étaient documentées dans les briefs des agents.
+
+**Bugs détectés :** aucun à la lecture de code.
+
+**Reporté à plus tard (dette consciente) :**
+- **Boutique 5.11** : `TrySpendNymos` est en place mais aucun consumer encore. Sera utilisée par 5.11 (Shop).
+- **Refresh UI au login** : commun avec 5.0/5.1/5.2/5.3 — si l'utilisateur change de compte sans relancer Unity, le badge Nymos ne se rafraîchit pas automatiquement. Bug latent racine côté `AccountManager` (pas d'event `OnAccountChanged`). Reporté à une session de stabilisation transversale.
+- **Animation popup gain Nymos** : actuellement le seul feedback est un log + refresh badge. Une animation `+N Ñ` qui flotte au-dessus du badge serait plus engageante. Reporté à la passe de polish UI globale.
+- **Bonus achievements rétroactifs** : si un joueur avait déjà débloqué un achievement avant l'arrivée de 5.4, il ne reçoit PAS le bonus rétroactif (l'event `OnAchievementUnlocked` ne s'est déclenché qu'au moment du débloquage initial). Pour V0 ce cas n'existe pas (le compte de l'utilisateur est neuf), mais à considérer si on rejoue les achievements plus tard.
+
+**Tests utilisateur attendus** : voir bloc "🔄 TESTS UTILISATEUR EN ATTENTE" en haut de ce document.
+
+**État après Phase 5.4 :** Économie Nymos opérationnelle avec 2 sources (matchs Ranked + bonus achievements) et UI live (badge Hub + section Profil). Sections restantes du modal : 5.5 (Clans), 5.6 (Cosmétiques). 4 sous-phases livrées dans la même session (5.1, 5.2, 5.3, 5.4). Pattern multi-agents stable + pattern observer validé pour découpler les phases.
+
+---
+
+### [2026-05-07] — Phase 5.5 + 5.6 — Clans (V0 mock local) + Cosmétiques (3 types)
+**Orchestrateur :** Claude Opus 4.7 (multi-agents en parallèle, **2 phases attaquées simultanément**, 5 agents + 1 assembleur)
+
+**Spec actée avant lancement :**
+- **5.5 Clans** — V0 mock local complet : 1 clan par compte, pas de partage entre machines (le multijoueur réel attend un backend dédié). UI complète (création + vue + quitter), tag clan affiché côté label local. Niveaux 1→20, XP de clan via `AddXPToClan` (API exposée mais hook XP combat reporté).
+- **5.6 Cosmétiques** — 3 types implémentés en V0 (Titres, Couleur d'Aura, Couleur DamageText) car aucun asset graphique n'est disponible. 15 cosmétiques pré-définis tous débloqués. Architecture extensible aux skins/auras/familiers/emblèmes plus tard.
+
+**Découpage multi-agents (5.5 et 5.6 en parallèle) :**
+
+| Agent | Périmètre | Phase | Fichier(s) livré(s) |
+|---|---|---|---|
+| 1 | ClanData + ClanProgression + ClanManager | 5.5 | `Assets/_Game/Scripts/Core/ClanData.cs` (~38 LOC), `ClanProgression.cs` (~84 LOC), `ClanManager.cs` (~256 LOC) |
+| 2 | CosmeticType + CosmeticData + CosmeticCatalog + CosmeticManager | 5.6 | `Core/CosmeticType.cs` (~13 LOC), `CosmeticData.cs` (~36 LOC), `CosmeticCatalog.cs` (~75 LOC), `CosmeticManager.cs` (~195 LOC) |
+| 3 | Runtime cosmétiques + tag clan | 5.5 + 5.6 | Modif `Hub/HubPlayerLabel.cs` (tag + titre, dual-TMP), `UI/FloatingDamageText.cs` (`ResolveDamageColor`), `Combat/CharacterCircle.cs` (override couleur de classe par `AuraColor`, refresh live) |
+| 4 | Extension PlayerAccountData | 5.5 + 5.6 | Modif `PlayerAccountData.cs` (+2 champs `clanJson`, `cosmeticLoadoutJson`) |
+| 5 | UI Profil + 2 sous-modaux | 5.5 + 5.6 | Modif `UI/HubHUD.cs` (+597 LOC, 2 sections cliquables + 2 sous-modaux complets + souscriptions live) |
+| Assembleur | Vérification croisée | — | Lecture des 7 fichiers nouveaux + 4 modifiés, validation API |
+
+Aucun conflit de fichier entre agents : 1 agent par fichier touché. Les 5 ont travaillé en parallèle réel, briefés via les contrats des autres.
+
+**Tâches effectuées (résumé) :**
+
+*Agent 1 — Core Clans* : `ClanData` sérialisable (id GUID, name, tag, totalXP, memberDisplayNames, createdAt, Level dérivé). `ClanProgression` static (formule `500 * level²`, MaxLevel=20, helpers totalXP↔level conformes au pattern `ClassProgression`). `ClanManager` singleton DontDestroyOnLoad (pattern strict de `DeckSaveManager`) avec persistance dans `PlayerAccountData.clanJson` ou fallback PlayerPrefs `nymora_clan_local`. API : `GetClan`, `CreateClan(name, tag)` (validation 3-24/2-5 chars alphanumérique Unicode), `LeaveClan`, `AddXPToClan` (level up multi-passe). Events `OnClanChanged(ClanData)` (déclenché aussi avec null sur leave) et `OnClanLevelUp(int)`.
+
+*Agent 2 — Core Cosmétiques* : enum `CosmeticType { Title, AuraColor, DamageTextColor }`. Class `CosmeticData` immutable (Id, Type, DisplayName, Description, TextValue/ColorValue selon type). `CosmeticCatalog` static avec 15 cosmétiques V0 (6 titres / 5 auras / 4 dmg colors), tous débloqués. API : `All`, `GetById`, `GetByType`, `GetDefaultForType` (résolution du fallback par type). `CosmeticManager` singleton (pattern DeckSaveManager) avec `Dictionary<CosmeticType, string>` interne, persistance via `cosmeticLoadoutJson` ou fallback PlayerPrefs `nymora_cosmetics_local`. API : `GetEquippedId`/`GetEquippedData` (résolution sur défaut si rien équipé), `Equip(id)` (validation via catalog), `UnequipType(type)`. Event `OnCosmeticChanged(type, newId)` symétrique (Equip et Unequip déclenchent tous deux avec un id non-null = défaut résolu).
+
+*Agent 3 — Runtime visuels* : `HubPlayerLabel` refactoré avec 2 TMP séparés (pseudo principal + titre italique 8pt), `RefreshLabel` compose `[TAG] Pseudo` côté label local (distingué via `pv.IsMine`) puis active/désactive le TMP titre selon `CosmeticType.Title.TextValue`. Souscriptions `OnClanChanged` + `OnCosmeticChanged` filtrées au label local. `FloatingDamageText.SpawnDamage` utilise désormais `ResolveDamageColor()` (résolution via `CosmeticManager`, fallback `ColorDamage` historique). `SpawnSignatureDamage` **non touchée** par décision de l'agent — l'animation scriptée flash blanc/or/feu casserait avec une couleur cosmétique. `CharacterCircle.Initialize` calcule `_baseColor = ResolveAuraColor(_classColor)` ; `ResolveAuraColor` retourne le `AuraColor` cosmétique équipé, fallback sur la couleur de classe (Soulrender rouge, Ghostra bleu, Necram vert) plutôt qu'un AccentGold uniforme. Souscription live `OnCosmeticChanged` qui réapplique le palier courant pour refresh sans flash.
+
+*Agent 4 — Persistance* : 2 champs ajoutés dans `PlayerAccountData.cs` après `unlockedAchievementIdsJson` (Phase 5.3) et avant la section `// ── Métadonnées ──`. Aucun autre champ touché.
+
+*Agent 5 — UI HubHUD* : 597 LOC nettes ajoutées. Section "Clan" via `AddProfileSectionRowClickable` (helper Phase 5.3 réutilisé) → ouvre `_clanModal` (460×460 avec 2 sous-panels switchables : `BuildClanModalCreatePanel` avec 2 InputField + bouton Créer doré, ou `BuildClanModalViewPanel` avec info bloc + bouton Quitter rouge sombre). `OnClanCreateClicked` valide via `ClanManager.CreateClan` et redirige vers AppendChat en cas d'échec. Section "Cosmétiques" → ouvre `_cosmeticsModal` (540×600) avec barre d'onglets `HorizontalLayoutGroup` (3 boutons colorés AccentGold pour l'actif, BgField sinon, exposés dans `_cosmeticsTabImages[3]`), ScrollRect+Mask+VerticalLayoutGroup pour la liste filtrée par onglet via `CosmeticCatalog.GetByType`. Chaque ligne (52px) : nom doré bold gauche, aperçu visuel à droite (Title→texte italique, AuraColor→swatch 24×24 coloré, DamageTextColor→"999" coloré bold), bouton "Équiper" → `CosmeticManager.Equip(id)` ou label "Équipé ✓". Souscriptions live `OnClanChanged`/`OnClanLevelUp`/`OnCosmeticChanged` dans `OnEnable`/`OnDisable` (étendues). `HandleClanLevelUp` envoie un message dans le chat Hub. Les 2 sous-modaux ajoutés en dernier dans `BuildAll` → ordre Z au-dessus du modal Profil.
+
+*Assembleur final* : vérification croisée des 11 fichiers (7 nouveaux + 4 modifiés). Toutes les API matchent : `ClanManager.{GetClan, CreateClan, LeaveClan, AddXPToClan}`, events `OnClanChanged(ClanData)` et `OnClanLevelUp(int)`, `ClanProgression.{MaxLevel=20, GetXPInCurrentLevel, GetXPToNextLevel}`, `CosmeticManager.{GetEquippedData, Equip, UnequipType}`, event `OnCosmeticChanged(CosmeticType, string)`, `CosmeticCatalog.{All, GetById, GetByType, GetDefaultForType}`, `CosmeticData.{Id, Type, DisplayName, TextValue, ColorValue}`. Aucun conflit de namespace, hiérarchie Z des modals correcte, 2 phases livrées simultanément en parallèle réel pour la première fois.
+
+**Arbitrages réalisés :**
+- **Phases 5.5 et 5.6 attaquées simultanément** : choix de l'utilisateur ("go 5.5 et 5.6 en même temps si tu peux"). Possible parce qu'aucun chemin de fichier ne se chevauchait entre agents — un seul agent par fichier touché. Pattern observer (déjà utilisé en 5.4) reste applicable si on veut hooker plus tard 5.5/5.6 sur les events 5.3.
+- **Tag clan affiché côté label LOCAL uniquement** (mock V0) : les autres joueurs n'ont pas de clan partagé en V0 mock — afficher leur tag (qui serait celui de notre propre clan local) serait trompeur. Affichage limité au label local via `pv.IsMine`. Cohérent avec la spec mock.
+- **`SpawnSignatureDamage` non touché** par l'application de couleur cosmétique : l'agent runtime a identifié à raison que l'animation flash blanc → or → feu est scriptée frame par frame et a une intention narrative spécifique (sigflash). Override par couleur cosmétique aurait cassé l'effet. Décision conservatrice acceptée.
+- **Override de la couleur de classe par AuraColor cosmétique** : choix de remplacement total plutôt que mélange/teinte. Plus simple, plus visible, et cohérent avec le fait que le joueur choisit explicitement sa couleur. Le fallback est la couleur de classe (Soulrender rouge, etc.), pas une couleur uniforme.
+- **`AddXPToClan` exposé sans hook XP combat automatique** : ne pas brancher l'XP de clan sur le hook combat avant d'avoir un design solide (formule = somme des XP des membres en Ranked ? quote-part du contributeur ? plafonné par tour ?). Mieux vaut exposer l'API et la brancher quand le design sera figé.
+- **5.6 V0 sans assets graphiques** : choix utilisateur de se concentrer sur les types text/couleur (titres, AuraColor, DamageTextColor) qui n'exigent pas d'art assets. Architecture extensible permettra d'ajouter les types Skin/Familier/Emblème sans rework dès que les assets seront produits.
+- **Validation tag alphanumérique Unicode** : `char.IsLetterOrDigit` accepte les lettres accentuées et les caractères non-latins (kanji, cyrillique). Plus permissif que `[A-Za-z0-9]` strict mais évite d'exclure des joueurs francophones avec des accents dans leur tag.
+
+**Cas non prévus / difficultés :** aucun. Le pattern multi-agents stable (4 phases précédentes) a permis de scaler à 2 phases simultanées sans collision.
+
+**Bugs détectés :** aucun à la lecture de code.
+
+**Reporté à plus tard (dette consciente) :**
+- **Hook XP de clan** : formule à figer puis brancher dans `CombatInitializer.OnCombatEnd` après `AwardRankedXP`. Probablement `AddXPToClan(xpGained)` mais à valider (déclenche-t-on le level-up clan plus vite que les level-ups perso ?).
+- **Multijoueur réel des clans** : les "membres" affichés sont mock (juste le pseudo du joueur courant). Un backend serait nécessaire pour partager les clans entre comptes/machines.
+- **Tag clan affiché chez les autres joueurs** : nécessite Photon CustomProperties pour propager le tag local à la room. Possible en V1 (similaire à `mmr` Phase 5.2).
+- **Skins de classe / Familiers / Emblèmes** : reportés tant qu'aucun asset n'est dispo. L'architecture est prête.
+- **Animation gain XP de clan / popup level-up clan** : actuellement un message Chat doré, à upgrade en popup animée plus tard.
+- **Aperçu live des cosmétiques en hover** : actuellement seulement les aperçus statiques dans la liste. Une preview "ce que ça donnera sur ton perso" serait ergonomique.
+- **Refresh UI au login** : commun avec 5.0 → 5.4 (cf. dette transversale `ReloadFromAccount` post-login).
+
+**Tests utilisateur attendus** : voir bloc "🔄 TESTS UTILISATEUR EN ATTENTE" en haut de ce document.
+
+**État après Phase 5.6 :** Toutes les sous-phases du modal Profil sont remplies (Niveau, MMR/Rang, Statistiques, Achievements, Nymos, Clan, Cosmétiques). 6 sous-phases de l'écosystème utilisateur livrées dans la même session (5.1 → 5.6). Reste 5.7 (Chat complet), 5.8 (Menu joueur + Défis), 5.9 (Classement), 5.10 (Paramètres), 5.11 (Boutique). Le pattern multi-agents (4-5 agents en parallèle + assembleur) et le pattern observer (découplage entre phases) sont maintenant stabilisés et reproductibles.
+
+---
+
+### [2026-05-07] — Refonte UX modal Profil — 5 onglets ergonomiques (post 5.0→5.6)
+**Orchestrateur :** Claude Opus 4.7 (1 agent solo, refactor lourd ~750 LOC modifiées)
+
+**Déclencheur :** capture d'écran utilisateur du modal Profil après livraison de 5.0→5.6 montrant un débordement (les 7 sections empilées verticalement ne tenaient pas dans le panel 460×520 — Achievements et Nymos étaient coupés sous le bouton "Fermer"). Demande explicite : *"j'ai réellement besoin d'y voir plus clair dans le menu profil, créer moi un menu hyper ergonomique et agréable visuellement, avec onglets ... j'ai besoin d'avoir un vrai menu agréable et fonctionnel avant d'aller plus loin"*. Précision : le design final sera retravaillé avec son codev, mais la base doit être bonne.
+
+**Spec actée avant lancement (via mockup ASCII en preview AskUserQuestion) :**
+- Modal agrandi : `460×520` → **`720×600`**
+- 5 onglets en barre horizontale : **Vue / Stats / Succès / Cosmétiques / Clan**
+- Header identité refait : avatar 80×80 + pseudo (22pt bold) + ligne "Classe pref · Niveau X"
+- Bouton "Fermer" central → **croix ✕ 32×32 en haut-droit**
+- **Suppression complète des 3 sous-modaux** (Achievements, Clan, Cosmétiques) — leur contenu intégré directement dans les onglets correspondants
+
+**Travail effectué :**
+
+*Suppression (cleanup volumineux ~700 LOC) :*
+- Champs supprimés : `_profileLevelValueTmp`, `_profileMMRValueTmp`, `_profileStatsValueTmp`, `_profileAchievementsValueTmp`, `_profileNymosValueTmp`, `_profileClanValueTmp`, `_profileCosmeticsValueTmp` (anciennes valeurs des sections empilées) ; `_achievementsModal`, `_achievementsListContent` ; `_clanModal`, `_clanModalCreatePanel`, `_clanModalViewPanel` ; `_cosmeticsModal`, `_cosmeticsCurrentTab`, `_cosmeticsTabImages`.
+- Méthodes supprimées : `BuildAchievementsModal`, `OpenAchievementsModal`, `CloseAchievementsModal`, `RefreshAchievementsList` ; `BuildClanModal`, `BuildClanModalCreatePanel`, `BuildClanModalViewPanel`, `OpenClanModal`, `CloseClanModal`, `RefreshClanModal` ; `BuildCosmeticsModal`, `BuildCosmeticsTabBtn`, `OpenCosmeticsModal`, `CloseCosmeticsModal`, `SwitchCosmeticsTab`, `RefreshCosmeticsTabs`, `RefreshCosmeticsList` ; `BuildProfileHeader`, `BuildProfileComingSoonList`, `AddProfileSectionRow`, `AddProfileSectionRowClickable`.
+- Appels retirés dans `BuildAll` : `BuildAchievementsModal/BuildClanModal/BuildCosmeticsModal`.
+
+*Création :*
+- `enum ProfileTab { Overview, Stats, Achievements, Cosmetics, Clan }` + état `_currentProfileTab` + tableaux `_profileTabBtnImages[5]`, `_profileTabBtnLabels[5]`, `_profileTabPanels[5]`
+- Méthodes structure : `BuildProfileModal` (refondu 720×600 + croix ✕ + zones header titre / header identité / barre onglets / container 5 panels), `BuildProfileIdentityHeader`, `BuildProfileTabBar`, `BuildProfileTabBtn`, `BuildProfileTabPanels`, `NewTabPanel`, `SwitchProfileTab`, `RefreshActiveTab`.
+- **Onglet Overview** : `BuildProfileTab_Overview` + `BuildOverviewCard`. Layout : barre de progression niveau (full width, label dorée + fill horizontal AccentGold sur BgField) + grille 2×2 de cards (MMR avec couleur du rang / Nymos en doré / Succès / Clan). Refresh via `RefreshTab_Overview`.
+- **Onglet Stats** : `BuildProfileTab_Stats` + `BuildStatsRow`. 5 lignes (Matchs, Victoires, Défaites, Ratio V/D, Forfaits) avec fallback "Aucun match joué pour l'instant" si totalGames=0. Refresh via `RefreshTab_Stats`.
+- **Onglet Achievements** : `BuildProfileTab_Achievements` + `BuildAchievementRow` (recréé). 6 lignes statiques (pas de ScrollRect — 6×56=336px tient dans 396px). Pastille verte/grise + titre + description + compteur progression. Refresh via `RefreshTab_Achievements`.
+- **Onglet Cosmetics** : `BuildProfileTab_Cosmetics` + `BuildCosmeticsSubTabBtn` + `BuildCosmeticRow` + `BuildCosmeticPreview`. Sous-onglets internes (Titres / Auras / Damage Text) avec ScrollRect filtré via `CosmeticCatalog.GetByType`. Aperçu visuel selon type (texte italique / swatch 24×24 / "999" coloré). État interne `_cosmeticsActiveSubTab`, `_cosmeticsSubTabImages[3]`. Refresh via `RefreshTab_Cosmetics` + `SwitchCosmeticsSubTab`.
+- **Onglet Clan** : `BuildProfileTab_Clan` + `BuildClanCreateSubPanel` + `BuildClanInputRow` + `BuildClanViewSubPanel` + `OnClanCreateClicked` + `OnClanLeaveClicked`. 2 sous-panels switchés selon `GetClan() == null` : création (2 InputField + bouton Créer) ou vue (info bloc + membres + bouton Quitter rouge sombre). Refresh via `RefreshTab_Clan`.
+- `RefreshProfileModal` simplifié : update header (pseudo, classe préférée + niveau, avatar) puis délègue à `RefreshActiveTab()`.
+- `OpenProfileModal` reset l'onglet actif sur `Overview` à chaque ouverture.
+
+*Conservation :*
+- Souscriptions live `OnEnable`/`OnDisable` aux events des managers : conservées telles quelles. Tous les handlers (`HandleProgressionChanged`, `HandleMMRChanged`, `HandleRankChanged`, `HandleNymosChanged`, `HandleClanChanged`, `HandleClanLevelUp`, `HandleAchievementUnlocked`, `HandleCosmeticChanged`) appellent désormais `RefreshProfileModal()` qui délègue à `RefreshActiveTab()` — le bon onglet seul est rafraîchi.
+- Badges Hub MMR + Nymos hors modal continuent d'être rafraîchis par `RefreshHubMMRBadge()` / `RefreshHubNymosBadge()` indépendamment.
+- Champs de header existants réutilisés : `_profileModal`, `_profilePseudoTmp`, `_profileClassTmp`, `_profileAvatarImg`, `_profileAvatarFallback`.
+
+**LOC :** 3247 → 3306 (+59 nettes — ~700 LOC supprimées des sous-modaux, ~750 LOC ajoutées pour la nouvelle structure + 5 onglets bien factorisés).
+
+**Arbitrages réalisés :**
+- **Suppression complète des sous-modaux** (option Recommandée par le user) plutôt que conservation : moins de couches d'UI superposées, 1 clic au lieu de 2 pour atteindre n'importe quel contenu.
+- **Croix ✕ haut-droit** au lieu de "Fermer" central : convention universelle, libère l'espace vertical pour le contenu.
+- **Pas de ScrollRect dans Onglet Achievements** : 6 items à 56px tiennent dans la zone. Évite la complexité d'un viewport pour rien.
+- **ScrollRect dans Onglet Cosmétiques** : nécessaire car l'onglet Titres a 6 items et l'utilisateur peut switcher de sous-onglet — la liste peut être plus longue à terme avec plus de cosmétiques.
+- **Modal reste ouvert sur changement d'onglet** (plutôt que fermé puis rouvert) : préserve le contexte utilisateur, plus fluide.
+- **`RefreshProfileModal` ne reconstruit pas l'UI** — seule l'instance des TMP/Image équipés est mise à jour. Pas de Destroy + Build (sauf pour la liste cosmétiques qui change avec le sous-onglet).
+
+**Cas non prévus / difficultés :** aucun. La structure préexistante d'HubHUD.cs (helpers `MakeChild`, `MakeLabel`, `RT`, `Stretch`, `ApplyColors`, palette commune) a permis un refactor propre. La suppression de ~700 LOC s'est faite sans casser les souscriptions live.
+
+**Bugs détectés :** aucun à la lecture de code. Les anciens noms de méthodes/champs n'apparaissent plus nulle part dans le projet (vérifié par grep).
+
+**Reporté à plus tard :**
+- **Polish visuel final** : design itératif avec le codev de l'utilisateur (couleurs précises, animations de transition d'onglet, hover states sur les cards, fillImage de progression niveau animée).
+- **Aperçu live cosmétiques** : actuellement seulement les aperçus statiques. Une preview "ce que ça donnera sur ton perso" serait plus engageante.
+- **Onglet Stats par classe** : reste sur stats globales V0 (cohérent avec choix utilisateur en 5.3). Stats détaillées par classe pourront s'ajouter dans l'onglet Stats sans casser la structure.
+
+**Tests utilisateur attendus** : voir bloc "🔄 TESTS UTILISATEUR EN ATTENTE" en haut de ce document.
+
+**État après refonte UX :** Modal Profil entièrement réorganisé en 5 onglets ergonomiques. Plus de sous-modaux séparés. Toutes les fonctions des Phases 5.0→5.6 préservées. Base solide pour le polish design avec le codev. Reste 5.7 (Chat complet), 5.8 (Menu joueur + Défis), 5.9 (Classement), 5.10 (Paramètres), 5.11 (Boutique).
