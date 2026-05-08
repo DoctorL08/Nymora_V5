@@ -10,6 +10,25 @@
 
 ✅ **5.2 (MMR & Rangs)** validée par l'utilisateur 2026-05-07.
 ✅ **5.3 (Stats & Achievements)** validée par l'utilisateur 2026-05-07.
+✅ **5.8 (Menu joueur & Système de défi)** validée par l'utilisateur 2026-05-08 — fixes en session : codes Photon RaiseEvent renumérotés (210/211 réservés Photon → 110/111), `ChatSystem.LocalUsername` centralisé avec fallback unique `Joueur#{ActorNumber}`, `HubInputState` flag pour résoudre le conflit clic-avatar vs clic-déplacement, onglet Global passe en vue agrégée tous canaux. Reste V1 : launch effectif du match Ranked1v1 sur acceptation, blocage défi vers joueur in-combat.
+✅ **Phase 6 (Écran post-combat)** validée par l'utilisateur 2026-05-08 — fix en session : boutons Rejouer/Retour Hub étaient hors panel (anchoredPos.y négatif depuis anchor bottom) ; refonte design avec panel 580×640, accents stripes verticaux par card, glyphes `▸★✦⚔◈`, barre XP épaissie + pourcentage, footer avec séparateur. Reste V1 : rematch automatique en Ranked1v1, animation rank-up plus visible.
+
+### Phase 5.9 — Menu Classement / Leaderboard (livrée 2026-05-08, non testée)
+- [ ] Hub — clic sur le bouton "Classement" de la barre nav → modal plein-écran 880×640 s'ouvre, overlay 70% sombre, panel sombre avec header "CLASSEMENT" doré + bouton ✕
+- [ ] Barre d'onglets visible : 7 onglets (Global MMR / Soulrender / Ghostra / Necram / Nightseer / Colossar / Clans). Onglet actif fond doré + texte sombre. Inactifs gris foncé + texte estompé.
+- [ ] Onglet **Global** par défaut → liste tous les joueurs présents dans la room Hub triés par MMR descending. Colonnes : `#`, `Pseudo` ([TAG] préfixé si clan), `Rang` (texte coloré : Bronze cuivré / Argent gris / Or doré / Platine cyan / Diamant bleu / Transcendant violet), `Classe`, `MMR`, `V/D` (ex `12/5`).
+- [ ] Ligne du joueur local mise en évidence : fond plus clair `(0.20, 0.18, 0.10)` + bordure `Outline` dorée + pseudo en doré (au lieu de blanc).
+- [ ] Onglets par classe (Soulrender, Ghostra, Necram, Nightseer, Colossar) → filtre par `classId`, même tri MMR desc. Si aucun joueur de la classe en ligne → message "Aucun joueur dans cet onglet."
+- [ ] Onglet **Clans** → agrège les `clanTag` non vides, 1 ligne par clan unique, triés `clanLevel` desc puis tag asc. Colonnes : `#`, `[TAG] Nom`, `Lvl N`, `Membres : X` (nombre de joueurs avec ce tag présents).
+- [ ] Click sur une ligne joueur → ouvre `PlayerContextMenu` du joueur cliqué (avec MMR/Niveau/Clan désormais réels au lieu du "—" placeholder).
+- [ ] Click sur une ligne clan → log placeholder uniquement (V0).
+- [ ] Click sur le bouton ✕ ou sur l'overlay sombre en dehors du panel → ferme le modal.
+- [ ] Refresh live ParrelSync : ouvrir le leaderboard en instance A → instance B change de classe via le carrousel → l'onglet courant côté A doit refresh automatiquement (callback `OnPlayerPropertiesUpdate`).
+- [ ] Refresh live départ/arrivée : un joueur quitte le hub → la ligne disparaît du leaderboard ; un nouveau joueur arrive → sa ligne apparaît.
+- [ ] **Tester PlayerContextMenu mis à jour (post-5.9)** : clic avatar/pseudo distant → la section Stats affiche désormais `MMR : 1234 (Or)` + `Niveau : —` (V0 distant) + `Clan : [TAG] Nom (Lvl N)` ou `Clan : Aucun`.
+- [ ] **Pour le joueur local** : ouvrir `PlayerContextMenu` sur soi-même (clic sur son propre pseudo dans un message Global) → ligne `Niveau : N` réelle (ClassProgressionManager).
+- [ ] Cas pas-en-room : forcer `PhotonNetwork.LeaveRoom` (si possible via debug) puis ouvrir le leaderboard → message "Vous devez être en ligne pour voir le classement." centré dans le body.
+- [ ] Vérifier console Unity : aucune NullReferenceException, aucun warning Photon, et aucun crash sur l'ouverture/fermeture répétée du modal.
 
 ### Phase 5.4 — Monnaie Nymo (livrée 2026-05-07, non testée)
 - [ ] Lancer un Ranked1v1 → après le match, vérifier que le badge Hub Nymos affiche le nouveau solde + log `[Phase5.4] +N Ñ`
@@ -31,6 +50,59 @@
 - [ ] Quitter le clan → bouton rouge "Quitter le clan" → le sous-modal switch vers le panneau Création
 - [ ] Persistance : redémarrer Unity → le clan est rechargé depuis `PlayerAccountData.clanJson`
 - [ ] Tester `AddXPToClan(500)` manuellement (via console ou inspector) pour valider le level up : message dans le chat doré "Votre clan vient d'atteindre le niveau 2 !"
+
+### Phase 6 — Écran post-combat (livrée 2026-05-08, ✅ validée 2026-05-08)
+- [x] Ranked1v1 réseau ParrelSync : écran post-combat synchro côté gagnant/perdant
+- [x] MMR animé (lerp 1.2s) + delta coloré
+- [x] XP + niveau + barre de progression + level-up
+- [x] Rang affiché, promotion mise en avant
+- [x] Meilleur tour via CombatStatsTracker
+- [x] Nymos affiché (Ranked uniquement)
+- [x] Forfait : header "VICTOIRE (forfait adverse)" / "DÉFAITE (abandon)"
+- [x] Égalité : header gris
+- [x] Bouton Retour Hub fonctionnel (LeaveRoom + LoadScene Hub)
+- [x] Bouton Rejouer : Training reload direct, Ranked1v1 V0 = retour Hub
+- [x] Mode Training : MMR/XP/Rang en gris italique "mode hors classement"
+- [x] Anciens panneaux victoryPanel/defeatPanel/ShowReturnToHubButton désactivés
+- [x] Boutons Rejouer/Retour Hub bien dans le panel après fix anchor
+- [x] Refonte design (accents stripes, glyphes, barre XP épaissie, footer séparé)
+
+### Phase 5.8 — Menu joueur & Système de défi (livrée 2026-05-08, ✅ validée 2026-05-08)
+- [x] Hub — clic sur l'avatar d'un joueur distant → popup `PlayerContextMenu`
+- [x] Hub — clic sur un pseudo dans un message Global du chat → même popup
+- [x] Popup ✕ ferme
+- [x] Bouton "Message privé" → ouvre l'onglet Privé avec le pseudo présélectionné
+- [x] Bouton "Lancer un défi" → envoie via `ChallengeSystem` ; notif Système "Défi envoyé"
+- [x] Receveur : `ChallengePopup` Accepter / Refuser + notif Système
+- [x] Accepter → notifs symétriques + log V0 placeholder pour launch
+- [x] Refuser → notifs symétriques
+- [x] Edge case "joueur introuvable" géré
+- [x] Conflit clic-avatar vs clic-déplacement résolu via `HubInputState`
+- [x] Sender unique `Joueur#{ActorNumber}` quand non-loggué (fix attribution)
+- [x] Onglet Global agrégé (tous canaux fusionnés avec préfixes `[MP]`/`[Combat]`/`[Clan]`/`[Sys]`)
+
+### Phase 5.7 — Système de Chat complet (livrée 2026-05-07, mise à jour 2026-05-08, non testée)
+- [ ] **Bulle Global au-dessus du joueur (Hub)** : envoyer un message Global → bulle blanche apparaît au-dessus de son personnage local 4s puis fade. Côté instance B, la bulle apparaît au-dessus de l'avatar distant correspondant.
+- [ ] **Suppression de l'ancien chat Hub (HubHUD.BuildChatPanel)** : vérifier qu'il n'y a plus le panneau noir bas-gauche legacy en double avec le ChatUI Phase 5.7
+- [ ] **Notifications HubHUD redirigées** : "Bienvenue dans le hub", "Recherche 1v1 en cours…", "Adversaire trouvé !", "Création de clan échouée", erreurs HubMatchmaker, etc. arrivent désormais dans l'onglet **Système** du nouveau ChatUI
+- [ ] **Suppression de CombatChatUI legacy** : le fichier `Assets/_Game/Scripts/UI/CombatChatUI.cs` n'existe plus. Si Unity affiche "Missing Script" sur les scènes Training.unity / Ranked1v1.unity, supprimer manuellement les GameObjects vides nommés "CombatChatUI" (clic droit → Delete).
+- [ ] **Suppression du menu Editor `Oracle/Chat/Build Legacy CombatChatUI`** — vérifier qu'il n'apparaît plus dans la barre Oracle.
+- [ ] Lancer le Hub avec 2 instances ParrelSync → vérifier qu'un panneau ChatUI flottant apparaît en bas-gauche, 5 onglets visibles (Global / Privé / Combat / Clan / Système)
+- [ ] Onglet Global actif par défaut. Envoyer un message depuis l'instance A → vérifier qu'il apparaît instantanément dans l'instance B (couleur blanche côté receveur, dorée côté envoyeur)
+- [ ] Drag : saisir le header "Chat — glisser" et déplacer le panneau → la position se sauvegarde, redémarrer Unity → position restaurée
+- [ ] Resize : tirer la poignée jaune en bas-droit → le panneau s'agrandit/rétrécit dans les bornes (280×160 min, 560×460 max)
+- [ ] Collapse : cliquer sur le bouton ▾ → la fenêtre se réduit à la barre header, re-clic restore. Persisté entre sessions.
+- [ ] Opacité : cliquer sur ⚙ → popup avec slider 0.2..1, glisser → fond plus/moins transparent, persisté
+- [ ] Timestamps : cliquer sur ◷ → toggle des `[HH:mm]` devant chaque message
+- [ ] Badges unread : envoyer un message Global depuis l'instance A pendant que l'instance B est sur l'onglet Système → onglet Global affiche `Global (1)`. Cliquer sur Global → badge disparaît.
+- [ ] Historique input : taper plusieurs messages, flèche haut/bas dans le champ → cycle les derniers messages envoyés (cap 30)
+- [ ] Pseudo cliquable : cliquer sur un pseudo dans un message Global reçu → log console `[ChatUI] Menu joueur 5.8 — pas encore implémenté : <pseudo>` (branchement final fait en 5.8)
+- [ ] Onglet Système : afficher les notifications auto sur rank-up (gagner un match avec promotion MMR → `Promotion : nouveau rang ...`), clan level-up (`AddXPToClan` console → `Votre clan vient d'atteindre le niveau N`), changement de clan (créer/quitter clan → notification)
+- [ ] Combat : lancer un Ranked1v1 → ChatUI_Combat apparaît en bas-gauche, mode Fixed (pas de drag, plus compact). Vérifier que les anciens `CombatChatUI` legacy ne s'instancient plus (il est détruit auto si présent dans la scène).
+- [ ] Combat — chat joueur : envoyer un message via le champ Combat depuis instance A → reçu côté instance B en temps réel. Logs combat (sorts, dégâts) arrivent dans l'onglet **Système** (V0 — voir trade-off journal).
+- [ ] Onglet Privé : sans clic préalable, message placeholder "Cliquez sur un pseudo pour démarrer une conversation". Phase 5.8 ajoutera le déclencheur via menu joueur.
+- [ ] Persistance position fenêtre : redémarrer Unity → la position et la taille du chat Hub sont rechargées (PlayerPrefs `Nymora.Window.ChatHub.*`)
+- [ ] Vérifier console Unity : aucune NullReferenceException, aucun warning Photon (ex : "Cannot RaiseEvent without being in a room") sauf message Système attendu "Réseau indisponible — message Global envoyé en local uniquement" si déconnecté
 
 ### Phase 5.6 — Cosmétiques (livrée 2026-05-07, non testée)
 - [ ] Modal Profil → cliquer sur la ligne "Cosmétiques" → sous-modal avec 3 onglets (Titres / Auras / Damage Text)
@@ -718,53 +790,60 @@ Catégories prévues :
 - **Clan** — visible uniquement par les membres du même clan
 - **Système** — notifications automatiques (défi reçu, résultat de match, rang up, etc.)
 
-- [ ] Créer `ChatSystem.cs` : gestion des channels, envoi/réception de messages via Photon ou backend
-- [ ] Créer `ChatChannelData.cs` : structure d'un channel (type, participants, historique messages)
-- [ ] Créer `ChatUI.cs` : panel chat avec onglets par catégorie (Global / Privé / Combat / Clan / Système)
+- [x] Créer `ChatSystem.cs` : gestion des channels, envoi/réception de messages via Photon ou backend
+- [x] Créer `ChatChannelData.cs` : structure d'un channel (type, participants, historique messages)
+- [x] Créer `ChatUI.cs` : panel chat avec onglets par catégorie (Global / Privé / Combat / Clan / Système)
 
 **Ergonomie & mobilité**
-- [ ] Chat **amovible** : la fenêtre est draggable librement sur l'écran (composant `DraggableWindow.cs` réutilisable), position sauvegardée dans les PlayerPrefs
-- [ ] Chat **redimensionnable** : poignée en coin bas-droit pour agrandir / rétrécir la fenêtre, taille min et max définies
-- [ ] Bouton **réduire / agrandir** (icône flèche) : collapse le chat en barre fine avec juste les onglets visibles, re-clic pour déplier
-- [ ] **Opacité réglable** : slider dans les paramètres du chat (fond semi-transparent pour ne pas bloquer la vue)
-- [ ] **Notifications non-intrusives** : si le chat est réduit ou sur un autre onglet, un badge numérique apparaît sur l'onglet concerné (ex: `Global (3)`)
-- [ ] Champ de saisie avec **historique des commandes** : flèche haut/bas pour retrouver les derniers messages envoyés
-- [ ] **Timestamps** optionnels sur chaque message (toggle dans les paramètres du chat)
-- [ ] **Pseudo cliquable** dans le chat → ouvre directement le menu joueur (5.8 : infos, message privé, défi)
-- [ ] Intégrer le chat dans le Hub (position par défaut : coin bas-gauche)
-- [ ] Intégrer le chat en combat (remplacer/étendre `CombatChatUI.cs`) — en combat le chat est fixe et plus compact, sans drag pour ne pas gêner le gameplay
-- [ ] Messages privés : ouvrir un canal privé depuis le menu joueur (voir 5.8)
-- [ ] Notifications dans l'onglet Système : défi reçu, invitation clan, rank-up, victoire adversaire (abandon)
-- [ ] Historique messages : conserver les X derniers messages par channel en session
+- [x] Chat **amovible** : la fenêtre est draggable librement sur l'écran (composant `DraggableWindow.cs` réutilisable), position sauvegardée dans les PlayerPrefs
+- [x] Chat **redimensionnable** : poignée en coin bas-droit pour agrandir / rétrécir la fenêtre, taille min et max définies
+- [x] Bouton **réduire / agrandir** (icône flèche) : collapse le chat en barre fine avec juste les onglets visibles, re-clic pour déplier
+- [x] **Opacité réglable** : slider dans les paramètres du chat (fond semi-transparent pour ne pas bloquer la vue)
+- [x] **Notifications non-intrusives** : si le chat est réduit ou sur un autre onglet, un badge numérique apparaît sur l'onglet concerné (ex: `Global (3)`)
+- [x] Champ de saisie avec **historique des commandes** : flèche haut/bas pour retrouver les derniers messages envoyés
+- [x] **Timestamps** optionnels sur chaque message (toggle dans les paramètres du chat)
+- [x] **Pseudo cliquable** dans le chat → ouvre directement le menu joueur (5.8 : infos, message privé, défi) — TMP `<link>` posé + handler placeholder, branchement final dans 5.8
+- [x] Intégrer le chat dans le Hub (position par défaut : coin bas-gauche)
+- [x] Intégrer le chat en combat (remplacer/étendre `CombatChatUI.cs`) — en combat le chat est fixe et plus compact, sans drag pour ne pas gêner le gameplay
+- [x] Messages privés : ouvrir un canal privé depuis le menu joueur (voir 5.8) — routage `SendPrivateMessage` opérationnel, déclencheur UI fait dans 5.8
+- [x] Notifications dans l'onglet Système : défi reçu, invitation clan, rank-up, victoire adversaire (abandon) — hooks rank-up/clan-up/clan-changed automatiques ; helpers statiques `NotifyChallengeReceived` / `NotifyOpponentForfeit` à brancher en 5.8 et `CombatInitializer`
+- [x] Historique messages : conserver les X derniers messages par channel en session
+
+**✅ Phase 5.7 complète 2026-05-07** — ChatSystem (Photon RaiseEvent codes 199-201) + ChatUI (5 onglets, badges, drag/resize/collapse/opacity/timestamps/command history) + bootstraps Hub/Combat. Détails en fin de fichier.
 
 #### 5.8 Menu joueur & Système de défi
 > Clic sur un avatar joueur dans le Hub → ouverture d'un menu contextuel.
 
-- [ ] Créer `PlayerContextMenu.cs` : menu popup au clic sur un `HubPlayerAvatar`
-- [ ] Le menu affiche :
-  - **Informations** : pseudo, rang, classe préférée, niveau, tag clan
-  - **Message privé** : ouvre un canal privé dans le Chat (5.7)
+- [x] Créer `PlayerContextMenu.cs` : menu popup au clic sur un `HubPlayerAvatar`
+- [x] Le menu affiche :
+  - **Informations** : pseudo, classe préférée (V0 — MMR/niveau/clan = "—" en attendant 5.9 qui exposera ces données via CustomProperties)
+  - **Message privé** : ouvre un canal privé dans le Chat (5.7) via `ChatUI.OpenPrivateChannel`
   - **Lancer un défi** : envoie une invitation de match direct au joueur ciblé
-- [ ] Créer `ChallengeSystem.cs` : gestion des défis (envoi RPC → notification Système dans le chat → accepter/refuser)
-- [ ] Si défi accepté : lancer un match direct (bypasser le matchmaking standard) et charger `Ranked1v1`
-- [ ] Si défi refusé : notification dans le chat Système de l'initiateur
-- [ ] Bloquer les défis vers un joueur déjà en combat
+- [x] Créer `ChallengeSystem.cs` : gestion des défis (RaiseEvent codes 210/211 → notification Système + popup `ChallengePopup` Accepter/Refuser)
+- [x] Si défi accepté : V0 placeholder — émet "Match de défi prêt — launch effectif à venir (Phase 5.8 V1)" + log TODO clair pour brancher `HubMatchmaker.JoinOrCreateMatchRoom` avec roomName fixe + `PhotonNetwork.LoadLevel("Ranked1v1")`
+- [x] Si défi refusé : notification dans le chat Système de l'initiateur ("X a refusé votre défi.")
+- [ ] Bloquer les défis vers un joueur déjà en combat — V1 (nécessite un état "in-combat" exposé via CustomProperty)
+
+**✅ Phase 5.8 V0 livrée 2026-05-08** — Menu joueur + protocole de défi complet (request/response) + popup réception. Launch effectif du match laissé V1. Détails en fin de fichier.
 
 #### 5.9 Menu Classement (Leaderboard)
 > Accessible depuis le Hub via un bouton dédié. Affiche les meilleurs joueurs du serveur.
 
-- [ ] Créer `LeaderboardUI.cs` : panneau Hub avec tableau de classement
-- [ ] Onglets de classement :
+- [x] Créer `LeaderboardUI.cs` : panneau Hub avec tableau de classement
+- [x] Onglets de classement :
   - **Global MMR** — top joueurs toutes classes confondues, triés par MMR
   - **Par classe** — top joueurs par classe (5 onglets : Soulrender, Ghostra, Necram, Nightseer, Colossar)
   - **Clans** — top clans triés par XP de clan
-- [ ] Chaque ligne affiche : position, pseudo, rang (icône), classe préférée, MMR, ratio V/D
-- [ ] Mettre en évidence la ligne du joueur connecté (même s'il n'est pas dans le top)
-- [ ] Bouton sur une ligne → ouvre le menu joueur (5.8 : informations, message privé, défi)
-- [ ] Données chargées depuis `AccountManager.cs` / backend au chargement du Hub
+- [x] Chaque ligne affiche : position, pseudo, rang (texte coloré V0 — icônes V1), classe préférée, MMR, ratio V/D
+- [x] Mettre en évidence la ligne du joueur connecté (même s'il n'est pas dans le top)
+- [x] Bouton sur une ligne → ouvre le menu joueur (5.8 : informations, message privé, défi)
+- [x] Données chargées depuis Photon `CustomProperties` (V0 — pas de backend, scope = joueurs présents dans la room HUB_GLOBAL)
+
+**✅ Phase 5.9 V0 livrée 2026-05-08** — Leaderboard basé sur les joueurs présents en HUB_GLOBAL via CustomProperties Photon (mmr, wins, totalGames, clanTag, clanName, clanLevel + classId existant). Faute de backend distant, le leaderboard "monde top 100" est laissé V1. Le `PlayerContextMenu` (5.8) lit désormais MMR/clan depuis ces mêmes CustomProperties (placeholders "—" supprimés). Détails en fin de fichier.
 
 #### 5.10 Menu Paramètres (Hub)
 > Accessible depuis toutes les scènes via un bouton dédié (icône engrenage). Remplace / étend le `SettingsPanelUI.cs` existant.
+>Installer et configurer le 2D Pixel Perfect pour le projet.
 
 **Audio**
 - [ ] Slider Volume général
@@ -849,20 +928,22 @@ Catégories prévues :
 **Priorité : UX ESSENTIELLE**
 **Durée estimée : 1 session**
 
-- [ ] Créer `PostMatchScreen.cs` et scène/panel dédié
-- [ ] Afficher : Victoire / Défaite (header)
-- [ ] Afficher : MMR avant → MMR après (gain/perte animé)
-- [ ] Afficher : XP gagnée + niveau actuel + barre de progression vers prochain niveau
-- [ ] Afficher : Rang actuel (avec animation si rank-up)
-- [ ] Afficher : Stats du combat — "Meilleur combo du combat" (basé sur les logs `CombatLog.cs` — tour où les dégâts cumulés ont été les plus élevés)
-- [ ] Bouton "Rejouer" → retour au matchmaking
-- [ ] Bouton "Retour au Hub"
-- [ ] RPC réseau : les deux clients affichent l'écran simultanément
+- [x] Créer `PostMatchScreen.cs` (panel construit en code, overlay plein écran sortingOrder élevé)
+- [x] Afficher : Victoire / Défaite / Égalité (header coloré, mention "(forfait adverse)" / "(abandon)" si applicable)
+- [x] Afficher : MMR avant → MMR après (lerp animé sur 1.2s + delta coloré +N/-N)
+- [x] Afficher : XP gagnée + niveau actuel + barre de progression vers prochain niveau (avec étoile "★ LEVEL UP !" si applicable)
+- [x] Afficher : Rang actuel (avec étoile dorée si rank-up)
+- [x] Afficher : Stats du combat — "Meilleur tour" (T#X — N dégâts) via `CombatStatsTracker` qui s'abonne à `CombatLog.OnDamageDealt` et comptabilise les dégâts par tour infligés par le joueur local
+- [x] Bouton "Rejouer" → Training : reload `SceneManager.LoadScene("Training")` ; Ranked1v1 V0 : retour Hub (rematch automatique laissé V1 — TODO clair)
+- [x] Bouton "Retour au Hub" → `PhotonNetwork.LeaveRoom` + `HubManager.ReturnToHub()`
+- [x] **Pas de RPC nécessaire** : `TurnManager.OnCombatEnd` est déjà déclenché sur les 2 clients en parallèle ; chaque client affiche son écran avec son propre résultat (gagnant/perdant). Synchronisation implicite.
 
 **Critères de sortie :**
-- Écran visible après chaque fin de combat (victoire, défaite, abandon)
-- MMR et XP mis à jour avant l'affichage
-- Retour Hub sans blocage
+- ✅ Écran visible après chaque fin de combat (victoire, défaite, abandon, égalité)
+- ✅ MMR et XP mis à jour avant l'affichage (capture des valeurs avant les `Award*` puis appel `PostMatchScreen.Show` après)
+- ✅ Retour Hub sans blocage
+
+**✅ Phase 6 livrée 2026-05-08** — Écran post-combat complet pour Ranked1v1 réseau et Training. Anciens panneaux victoryPanel/defeatPanel + ShowReturnToHubButton désactivés (méthode laissée en dead code pour ne pas casser la doc référencée par DisconnectionTimerUI). Détails en fin de fichier.
 
 ---
 
@@ -1013,6 +1094,181 @@ L'Alpha est considérée jouable et partageable si :
 ## JOURNAL DES SESSIONS
 
 > Chaque agent ou session de travail doit ajouter une entrée ici une fois sa tâche terminée. Format obligatoire ci-dessous.
+
+---
+
+### [2026-05-08] — Phase 5.9 — Menu Classement / Leaderboard (V0)
+**Agent :** Opus (orchestration) + 2 sous-agents Sonnet en série (A : push CustomProperties + wiring HubHUD/PlayerContextMenu — B : `LeaderboardUI.cs`).
+
+**Fichiers créés :**
+- `Assets/_Game/Scripts/UI/LeaderboardUI.cs` (+ `.meta`, GUID 32 hex `9f3a7d8e2c1b4f5a6d8e9f0a1b2c3d4e`) : modal singleton lazy plein-écran 880×640. Overlay 70% sombre + click-outside-to-close. Header "CLASSEMENT" doré + bouton ✕. Barre 7 onglets (Global MMR / Soulrender / Ghostra / Necram / Nightseer / Colossar / Clans). Header colonnes (#, Pseudo, Rang, Classe, MMR, V/D). ScrollView body. S'abonne à `IInRoomCallbacks` pour refresh live (OnPlayerEnteredRoom / OnPlayerLeftRoom / OnPlayerPropertiesUpdate). Helpers `GetIntProp` / `GetStringProp` pour lecture safe des CustomProperties. ~724 lignes.
+
+**Fichiers modifiés :**
+- `Assets/_Game/Scripts/Hub/HubManager.cs` : `PushSelectedClassToPhoton` devient un wrapper de compatibilité ; nouvelle méthode `PushAccountStatsToPhoton` push 7 clés en un seul `SetCustomProperties` (classId conditionnel + mmr/wins/totalGames/clanTag/clanName/clanLevel inconditionnels). Abonnements `MMRManager.OnMMRChanged` et `ClanManager.OnClanChanged` dans `Awake` (re-push automatique sur mutation), désabonnements dans `OnDestroy`. Ajout `using Photon.Pun`.
+- `Assets/_Game/Scripts/UI/PlayerContextMenu.cs` : le placeholder `"MMR : —\nNiveau : —\nClan : —\n<size=8><i>(infos détaillées à venir Phase 5.9)</i></size>"` est remplacé par une lecture réelle des CustomProperties Photon. Format : `MMR : {mmr} ({rangDisplay})` + `Niveau : N` (uniquement local via `ClassProgressionManager` ; "—" pour les distants en V0) + `Clan : [TAG] Nom (Lvl N)` ou `Clan : Aucun`. `ResolvePlayer` étendu pour inclure le LocalPlayer (pour que `player.IsLocal` soit vrai sur soi-même).
+- `Assets/_Game/Scripts/UI/HubHUD.cs` : ligne 256 — bouton "Classement" reroute de `AppendChat("…bientôt disponible.")` vers `() => LeaderboardUI.Show()`.
+- `_Docs/ROADMAP_NYMORA.md` : cases 5.9 cochées + bloc tests utilisateur Phase 5.9 ajouté en début de fichier.
+
+**Arbitrages réalisés :**
+- **Source de vérité = Photon CustomProperties (joueurs présents en room) plutôt qu'un backend central** : le projet n'a pas de backend distant (pas de Firebase/REST). Implémenter un "vrai" leaderboard mondial top 100 nécessiterait toute une infrastructure (Photon Webhooks + DB ou Firebase). V0 expose uniquement les joueurs présents dans HUB_GLOBAL — suffisant pour valider l'UX et le wiring. V1 = backend persistant.
+- **Clé `clanXP` non poussée — seulement `clanLevel`** : le niveau dérivé suffit pour le tri ; l'XP brut est une donnée plus volumineuse et muable (à chaque match). Économie de bande passante CustomProperties + simplifie l'agrégation onglet Clans.
+- **Niveau de compte distant non propagé** : le niveau local provient de `ClassProgressionManager` côté local ; aucune CustomProperty `classLevel` poussée pour les distants en V0. PlayerContextMenu affiche "Niveau : —" pour les autres joueurs. Reporté V1 (ajout d'une clé `classLevel` dans `PushAccountStatsToPhoton`).
+- **Onglet Clans = agrégation locale plutôt que requête distante** : Dictionary<clanTag, ...> construit en itérant `PhotonNetwork.PlayerList`. Trade-off : on n'affiche que les clans dont au moins 1 membre est présent en hub (les "clans fantômes" sans membre connecté sont invisibles). Acceptable V0.
+- **Click ligne clan = log placeholder** : pas de "vue clan" V0 (nécessiterait un sous-modal listant membres + stats agrégées). Reporté V1.
+- **Wrapper `PushSelectedClassToPhoton` conservé** : pour ne pas casser les call-sites existants (`HubNetworkSpawner.OnJoinedRoom`, `HubMatchmaker.cs` — bien que l'agent A ait noté que `HubMatchmaker.cs:171` n'a finalement pas d'appel à cette méthode dans le code actuel). Cohérence + sécurité.
+- **`OracleUIImportantFont.Apply` sur titre + onglets** : cohérence visuelle avec PlayerContextMenu et le reste du Hub.
+- **Pas de DOTween** : ouverture/fermeture via `SetActive(true/false)` simple. La modal est ergonomique sans animation pour l'instant.
+- **Singleton non DontDestroyOnLoad** : le modal est réinstancié à chaque entrée Hub (cohérent avec PlayerContextMenu et DeckBuilderUI).
+
+**Cas non prévus / difficultés :**
+- **Double push après `OnJoinedRoom`** : `HubNetworkSpawner` appelle `PushSelectedClassToPhoton()` (qui appelle désormais `PushAccountStatsToPhoton()`), et les event handlers `OnMMRChanged`/`OnClanChanged` peuvent déclencher un second push si MMR ou clan a muté pendant le bootstrap. Bénin (idempotent) mais 2 appels `SetCustomProperties` consécutifs côté Photon.
+- **`classId` peut être absente du Hashtable initial** si `SelectedClass` est encore null au moment du premier push — le LeaderboardUI gère ce cas via `GetIntProp(p, "classId", -1)` puis affichage `"—"`.
+- **`Outline` Unity Legacy** sur la ligne du joueur local — fonctionne mais peut produire de petits artefacts visuels sur du texte enfant. À surveiller à l'œil.
+- **Sécurité raycast** : la modal repose sur `Image.raycastTarget=true` du panel pour absorber les clics et empêcher l'overlay de se fermer. Fonctionne en `Screen Space - Overlay` ou `Screen Space - Camera` (mode Hub) — KO en `World Space` (non utilisé ici).
+
+**Bugs détectés :**
+- Aucun bug détecté à l'analyse statique. À valider en ParrelSync (voir bloc tests utilisateur Phase 5.9 en début de roadmap pour la liste exhaustive).
+
+**Tests Unity attendus :**
+Voir bloc "Phase 5.9 — Menu Classement / Leaderboard (livrée 2026-05-08, non testée)" en début de roadmap pour la liste exhaustive.
+
+---
+
+### [2026-05-08] — Phase 6 — Écran post-combat
+**Agent :** Opus.
+
+**Fichiers créés :**
+- `Assets/_Game/Scripts/Combat/CombatStatsTracker.cs` (+ `.meta`) : tracker statique pour le "meilleur tour". S'abonne à `CombatLog.OnDamageDealt` (nouvel event strongly-typed ajouté dans CombatLog), comptabilise les dégâts par tour infligés par le joueur local (résolu via `OracleCombatNetBridge.GetLocalControlledCharacter`), expose `BestRound` / `BestRoundDamage`. Reset au démarrage de chaque combat, Unhook à la fin.
+- `Assets/_Game/Scripts/UI/PostMatchScreen.cs` (+ `.meta`) : panel singleton lazy plein écran construit en code (overlay noir 85% qui bloque les clics). Cards Header / MMR / Rang / XP+barre / Stats / Nymos + boutons Rejouer/Retour Hub. Animation MMR lerp 1.2s. Mode Training affiche les rewards en gris italique "mode hors classement". Struct `MatchResultData` exportée pour le contrat avec CombatInitializer.
+
+**Fichiers modifiés :**
+- `Assets/_Game/Scripts/Combat/CombatLog.cs` : ajout de l'event `OnDamageDealt(TacticalCharacter, int)` strongly-typed déclenché dans `AppendDamage` (en plus du `OnMessage` string existant pour rétro-compat).
+- `Assets/_Game/Scripts/Combat/CombatInitializer.cs` :
+  - `StartCombat` appelle `CombatStatsTracker.Reset()` pour démarrer le tracker
+  - `OnCombatEnd` capture mmrBefore/rankBefore/totalXPBefore/nymosBefore AVANT les Award*, puis appelle `ShowPostMatchScreen` après les rewards pour construire `MatchResultData` avec les avant/après et les valeurs dérivées (level, xpInCurrentLevel, xpToNextLevel, leveledUp, nymosGained)
+  - Activation des anciens `victoryPanel`/`defeatPanel` retirée (les références publiques restent pour compat scène)
+  - Appel à `ShowReturnToHubButton()` retiré (méthode conservée en dead code car référencée par doc DisconnectionTimerUI)
+  - `CombatStatsTracker.Unhook()` appelé en fin de combat
+
+**Arbitrages réalisés :**
+- **Pas de RPC réseau** : la roadmap demandait "RPC réseau : les deux clients affichent l'écran simultanément" mais `TurnManager.OnCombatEnd` est DÉJÀ déclenché sur les 2 clients en parallèle (côté gagnant ET perdant via les fins de combat naturelles, ou via `ForceEndCombat` synchro pour les forfaits). Chaque client construit son propre MatchResultData avec son MMR avant/après local. Pas besoin de RPC supplémentaire — la "synchro" est implicite via TurnManager.
+- **Bouton "Rejouer" — V0 = simple en Ranked1v1** : reload immédiat de la scène Training pour le mode Training (1 ligne `SceneManager.LoadScene`), mais retour Hub simple en Ranked1v1 (le rematch automatique nécessite d'orchestrer LeaveRoom → Hub load → HubMatchmaker.StartSearch1v1 via un flag persisté entre scènes ; reporté V1 pour livrer Phase 6 dans 1 session).
+- **Pas de DOTween pour les animations** : MMR animé via coroutine simple `Mathf.Lerp` sur `Time.deltaTime`. DOTween est dans le projet mais l'animation est triviale, éviter la dépendance pour ce composant léger.
+- **Anciens victoryPanel/defeatPanel : désactivés mais pas supprimés** : les références publiques `[SerializeField]` restent dans CombatInitializer pour ne pas casser les scènes Ranked1v1.unity / Training.unity qui peuvent les pointer (sinon Missing Reference warnings). Simplement plus activés. Les GameObjects "VictoryPanel"/"DefeatPanel" dans les scènes peuvent être supprimés manuellement par l'utilisateur si désiré.
+- **CombatStatsTracker = static class plutôt que MonoBehaviour singleton** : pas besoin d'instance — pas d'état Unity (pas de Update, pas d'Awake), juste un dictionnaire et 2 ints. Static class évite le bootstrap GameObject inutile.
+- **Forfait → header dédié** : "VICTOIRE (forfait adverse)" et "DÉFAITE (abandon)" pour clarifier visuellement (sinon un forfait apparaîtrait comme une victoire normale).
+
+**Cas non prévus / difficultés :**
+- `MMRRank` est un enum — `default` retourne le premier élément (probablement "Bronze"). Acceptable car en l'absence de MMRManager (cas dégénéré), on n'affichera pas le rang de toute façon (la card MMR est masquée si non network duel).
+- `NymoManager.GetBalance()` n'existe pas — la méthode s'appelle `GetNymos()`. Corrigé en cours.
+- L'animation MMR lerp peut paraître saccadée si Time.deltaTime est instable. Pour V0 acceptable, V1 pourrait passer à DOTween si demandé.
+
+**Bugs détectés et résolus en session :**
+- **Boutons Rejouer/Retour Hub hors du panel** : avec anchor bottom-center (0.5, 0) et un `anchoredPos.y` négatif (-228), les boutons étaient positionnés sous le bord bas du panel, donc invisibles. **Fix** : passer `anchoredPos.y` POSITIF (= au-dessus du bord bas, INSIDE the panel). Refactor de `BuildButton` pour clarifier la convention.
+- **Design jugé peu ergonomique** : refonte complète demandée par l'utilisateur. **Fix** : panel agrandi 580×640, padding 24px, header 88px avec ligne dorée séparatrice, cards avec bande accent verticale gauche colorée par stat (or/doré/bleu/rouge), glyphes Unicode (`▸★✦⚔◈↻⌂`) en préfixe, barre XP épaissie 12px + pourcentage `(N%)`, footer 96px avec séparateur fin au-dessus des boutons.
+
+✅ **Validé par utilisateur 2026-05-08** : "tu peux valider l'étape 6".
+
+---
+
+### [2026-05-08] — Phase 5.8 — Menu joueur & Système de défi (V0)
+**Agent :** Opus (sous-agents bloqués par permissions Write — code direct).
+
+**Fichiers créés :**
+- `Assets/_Game/Scripts/UI/PlayerContextMenu.cs` (+ `.meta`) : popup singleton lazy. API statique `Open(username)`. Affiche pseudo + classe (résolue via CustomProperty `classId`) + boutons MP/Défi. MMR/Niveau/Clan = "—" placeholder pour 5.9.
+- `Assets/_Game/Scripts/Core/ChallengeSystem.cs` (+ `.meta`) : singleton DontDestroyOnLoad bootstrap, `IOnEventCallback` codes 210 (request) / 211 (response). Helper `SendChallenge(actorNumber, username)`. Inline `ChallengePopup` Accepter/Refuser pour le receveur. Hooks `ChatSystem.NotifyChallengeReceived` + notifications Système symétriques.
+
+**Fichiers modifiés :**
+- `Assets/_Game/Scripts/UI/ChatUI.cs` : `ChatMessageLinkClickHandler.OnPointerClick` remplace le `Debug.Log` placeholder de la Phase 5.7 par `PlayerContextMenu.Open(username)`.
+- `Assets/_Game/Scripts/Hub/HubPlayerAvatar.cs` : `Update()` ajoute la détection de clic gauche (rayon écran 48px) sur les avatars distants (`!photonView.IsMine`) → `PlayerContextMenu.Open(NickName)`. Pattern identique à `HubPlayerLabel` hover (pas de Collider2D ni EventSystem world-space requis).
+- `_Docs/ROADMAP_NYMORA.md` : cases 5.8 cochées, bloc tests utilisateur Phase 5.8 ajouté.
+
+**Arbitrages réalisés :**
+- **V0 = info partielle (pseudo + classe seulement)** : MMR/niveau/clan ne sont pas synchronisés réseau côté joueurs distants. Phase 5.9 (Leaderboard) devra exposer ces données via CustomProperties Photon — la place est faite dans `PlayerContextMenu.OpenInternal` (placeholder "—" + ligne `(infos détaillées à venir Phase 5.9)`).
+- **Launch du match de défi laissé V1** : implémentation complète nécessite orchestration host/guest (LeaveRoom HUB_GLOBAL → CreateRoom/JoinRoom matchRoom → AutomaticallySyncScene + LoadLevel). V0 émet une notification "Match prêt — launch à venir" + log TODO explicite. Évite de risquer une régression matchmaking pour livrer le menu/protocole maintenant.
+- **Détection de clic sur avatar via Update + rayon écran** plutôt que Collider2D + EventSystem world-space : pattern déjà utilisé par `HubPlayerLabel.Update` (hoverPixelRadius). Évite d'ajouter un Collider2D (qui pourrait collisionner avec d'autres systèmes Hub) et d'orchestrer un EventSystem 2D.
+- **Bloquer défis vs joueur "in-combat"** non implémenté V0 : nécessite un état "in-combat" exposé via CustomProperty (à faire quand 6.X / écran post-combat sera prêt).
+- **Popup PlayerContextMenu = singleton recyclé** : réutilisé entre les ouvertures (Open(X) puis Open(Y) ne crée pas un 2e popup). Évite les fuites de GameObjects.
+- **Popup pas de "click outside to close"** : V0 — le bouton ✕ suffit. Si gênant en test → ajouter un overlay full-screen avec onClick fermer.
+
+**Cas non prévus / difficultés :**
+- L'envoi d'un défi à soi-même n'est pas explicitement bloqué. `ResolvePlayer(myName)` retournera null car `PlayerListOthers` exclut self → message Système "Joueur introuvable" → comportement acceptable mais pourrait être plus clair ("Tu ne peux pas te défier toi-même").
+- Si le receveur quitte la room avant de répondre : pas de timeout côté envoyeur → reste sur "en attente de réponse…". Pas critique V0, à gérer V1 avec un timeout 30s.
+
+**Bugs détectés et résolus en session :**
+- **Codes Photon RaiseEvent 210/211 invalides** : Photon réserve les codes ≥ 200 pour son système (erreur "must be less than 200"). Renumérotés en 110/111 pour challenge ; chat passé de 199/200/201 → 100/101/102 (le 200/201 fonctionnait par chance jusque-là).
+- **Sender attribution ambiguë** : 2 ParrelSync non loggués partageaient le fallback `"Joueur"` → messages reçus s'affichaient en "fromSelf" (gold) au lieu de venir de l'autre. **Fix** : `ChatSystem.LocalUsername` rendu public + utilisé partout (ChatUI, ChallengeSystem, HubChatBubbleBridge), et fallback enrichi en `Joueur#{ActorNumber}` quand `IsConnected && PhotonNetwork.LocalPlayer != null`.
+- **Conflit clic-avatar / clic-déplacement** : cliquer sur un HubPlayerAvatar distant ouvrait le menu MAIS déplaçait aussi le LocalPlayer vers la case de l'avatar. **Fix** : nouveau helper statique `HubInputState` (flag par `Time.frameCount`) ; `HubPlayerAvatar.Update` appelle `MarkClickConsumedThisFrame()`, `HubCharacterController.HandleLeftClick` skip si `WasClickConsumedThisFrame()`.
+- **Onglet Global isolé** : demande utilisateur — l'onglet Global doit agréger tous les canaux. **Fix** : `RefreshMessages` + `HandleMessageReceived` traitent Global comme une vue agrégée (merge + tri timestamp), `FormatMessage` préfixe les messages d'autres canaux avec `[MP]`/`[Combat]`/`[Clan]`/`[Sys]` colorés.
+
+✅ **Validé par utilisateur 2026-05-08** : "valide etape 5.8".
+
+---
+
+### [2026-05-08] — Phase 5.7 — Migration ancien chat → nouveau ChatUI + bulles Global
+**Tâches effectuées :**
+- Suppression de `HubHUD.BuildChatPanel` et de tout son support (champs `_chatContent` / `_chatScroll` / `_chatInput` / `_chatMessages` / `chatWidth` / `chatHeight` / `maxMessages`, méthodes `OnSendClicked` / `SubmitChat` / `ScrollToBottom`). Le nouveau ChatUI (Phase 5.7) instancié par `HubChatBootstrap` est désormais l'unique chat du Hub.
+- `HubHUD.AppendChat(text, color)` conservé en thin-wrapper qui redirige vers `ChatSystem.Instance.EmitSystem(text)` — les ~13 callsites internes (notifs Hub, recherche 1v1, clan, etc.) continuent à fonctionner sans modification, leurs messages arrivent maintenant dans l'onglet **Système** du nouveau ChatUI.
+- Création de `Assets/_Game/Scripts/Hub/HubChatBubbleBridge.cs` (+ `.meta`) : singleton DontDestroyOnLoad qui s'abonne à `ChatSystem.OnMessageReceived` ; sur canal Global en scène Hub uniquement, résout l'émetteur (local = HubChatBubble sur LocalPlayer ; distant = HubChatBubble sur HubPlayerAvatar) et déclenche `ShowMessage(text)`.
+- `HubPlayerAvatar.Awake` modifié : pour `!photonView.IsMine`, ajoute automatiquement un `HubChatBubble` sur le GameObject afin que les messages Global des joueurs distants déclenchent une bulle au-dessus de leur avatar.
+- Suppression de `Assets/_Game/Scripts/UI/CombatChatUI.cs` (+ `.meta`) et `Assets/_Game/Scripts/Editor/OracleChatUIBuilder.cs` (+ `.meta`).
+- `CombatChatBootstrap.cs` simplifié : suppression du chemin de cleanup `FindObjectOfType<CombatChatUI>()` (le type n'existe plus).
+
+**Arbitrages réalisés :**
+- **AppendChat thin-wrapper plutôt que refactor des 13 callsites** : modifier chaque appel pour pointer directement sur `ChatSystem.EmitSystem` aurait introduit un risque de régression sur des chemins de notification critiques (matchmaking, clan, deck). Le wrapper garde la stabilité, perte acceptable : la couleur custom (gold/red/gray) n'est plus respectée, le canal Système gère sa teinte unique.
+- **HubChatBubble auto-attaché sur HubPlayerAvatar plutôt que sur le prefab YAML** : édition runtime via `gameObject.AddComponent<HubChatBubble>()` dans `Awake` (mémo : auditer YAML est plus risqué que ce pattern). Edge case : la bulle a besoin de Start() pour construire son UI ; le tout premier Global message après spawn pourrait être perdu (race d'1 frame). Acceptable V0.
+- **Bulle Hub uniquement sur canal Global** : Privé / Combat / Clan / Système n'émettent pas de bulle (filtrage explicite dans `HubChatBubbleBridge.HandleMessage`). Renforce l'aspect communautaire spécifique au "tchat publique".
+- **Scènes Training.unity / Ranked1v1.unity contiennent encore un GameObject "CombatChatUI"** : non nettoyé en YAML pour ne pas risquer de casser les scènes (mémoire utilisateur : audit YAML risqué). Unity affiche un Missing Script warning bénin ; à nettoyer manuellement dans l'Inspector.
+
+**Cas non prévus / difficultés :**
+- Bug subtil avant migration : ChatSystem n'apparaissait pas dans Assembly-CSharp à cause d'un GUID `.meta` à 33 hex chars au lieu de 32 → Unity ignorait silencieusement le fichier (pas d'erreur explicite, juste CS0103 en cascade). Fix : régénération du `.meta` avec un GUID 32 chars valide. **Leçon** : auditer la longueur de chaque GUID généré à la main (32 hex chars stricts).
+- Race condition d'1 frame possible sur la première bulle d'un avatar fraîchement spawn (HubChatBubble.Start construit l'UI avec un délai). Pas de fix V0 — acceptable car les Global messages n'arrivent qu'après que le joueur ait rejoint la room et soit visible.
+
+**Bugs détectés et résolus en session :**
+- `HubChatBubbleBridge.ResolveBubble` initialement strict sur le matching local (AccountManager.displayName == sender). En mode non-loggué, sender = "Joueur" (fallback ChatSystem.LocalUsername) → tombait dans la branche remote, ne trouvait rien, warning "Pas de HubChatBubble trouvée". **Fix** : logique inversée (essai remote d'abord, fallback automatique sur LocalPlayer).
+- Scènes Hub anciennes ne contiennent pas `HubChatBubble` sur LocalPlayer (créées avant que le composant existe, ou OracleHubSceneBuilder pas relancé). **Fix** : le bridge ajoute dynamiquement `HubChatBubble` via `gameObject.AddComponent<HubChatBubble>()` sur le GO portant `HubCharacterController` (identifie le LocalPlayer sans dépendre du nom).
+- Race d'1 frame quand HubChatBubble est ajouté dynamiquement (Start() ne tourne pas encore, _root null, ShowMessage no-op). **Fix** : `HubChatBubble.EnsureBuilt()` idempotent appelé par Start ET par ShowMessage.
+- `_root.SetAsLastSibling()` dans ShowMessage pour s'assurer que la bulle reste au-dessus du ChatUI sur le même Canvas.
+
+✅ **Validé par utilisateur 2026-05-08** : "parfait le chat est fonctionnel".
+
+---
+
+### [2026-05-07] — Phase 5.7 — Système de Chat complet
+**Agent :** Opus (orchestration + reprise) — les 3 sous-agents Sonnet (A backend, B UI, C wiring) ont été bloqués par les permissions Write ; Opus a repris l'écriture des 5 fichiers en suivant les briefs distribués.
+
+**Fichiers créés :**
+- `Assets/_Game/Scripts/Chat/ChatChannelData.cs` (+ `.meta`) : enum `ChatChannelType` (Global/PrivateMessage/Combat/Clan/System), `ChatMessage` sérialisable + helper `FormatTimestamp`
+- `Assets/_Game/Scripts/Chat/ChatSystem.cs` (+ `.meta`) : singleton DontDestroyOnLoad, auto-bootstrap, Photon RaiseEvent codes 199-201, hooks `MMRManager/AchievementManager/ClanManager`, helpers statiques `NotifyChallengeReceived`/`NotifyOpponentForfeit`
+- `Assets/_Game/Scripts/UI/DraggableWindow.cs` (+ `.meta`) : composant fenêtre réutilisable (drag + resize + collapse + opacité + persistance PlayerPrefs `Nymora.Window.{key}.*`)
+- `Assets/_Game/Scripts/UI/ChatUI.cs` (+ `.meta`) : panneau 5 onglets construit 100% en code, 2 modes (Floating/Fixed), badges unread, command history, timestamps toggle, opacity popup, link click placeholder pour 5.8
+- `Assets/_Game/Scripts/UI/HubChatBootstrap.cs` (+ `.meta`) : auto-instanciation ChatUI Floating en scène Hub
+- `Assets/_Game/Scripts/UI/CombatChatBootstrap.cs` (+ `.meta`) : auto-instanciation ChatUI Fixed en scène combat, détruit le legacy CombatChatUI, bridge `CombatLog.OnMessage → ChatSystem.EmitSystem`
+- `Assets/_Game/Scripts/Chat.meta` : meta du nouveau dossier
+
+**Fichiers modifiés :**
+- `_Docs/ROADMAP_NYMORA.md` : cases Phase 5.7 cochées, ajout du bloc test utilisateur 5.7, marker "✅ Phase 5.7 complète"
+- `Assets/_Game/Scripts/Editor/OracleChatUIBuilder.cs` : menu renommé en `Oracle/Chat/Build Legacy CombatChatUI (deprecated)`, dialog enrichie
+
+**Arbitrages réalisés :**
+- **Photon RaiseEvent vs PunRPC** : choix de RaiseEvent (codes 199/200/201) plutôt que RPC pour éviter de gérer un PhotonView cross-scene sur le singleton ChatSystem (problèmes connus avec les ViewID en DontDestroyOnLoad). RaiseEvent ne nécessite aucun PhotonView et fonctionne dans n'importe quelle room.
+- **Canal Clan V0 = local-only** : `ClanManager` est mock local (1 clan par compte, pas de membres distants). `SendClan` n'émet aucun event réseau pour ne pas implémenter une fausse synchro qui casserait V1.
+- **Canal Privé V0 = routage opérationnel sans déclencheur UI** : `SendPrivateMessage` cible via `RaiseEventOptions.TargetActors` en matchant `NickName == targetUsername` dans `PlayerListOthers` (HUB_GLOBAL). Si le destinataire n'est pas en hub → message Système "Joueur introuvable" et pas d'envoi. Le clic pseudo est posé via TMP `<link="user:...">` mais le handler ne fait que logger ; Phase 5.8 brancha l'ouverture de `PlayerContextMenu`.
+- **Logs combat → canal Système** : compromis V0 — `CombatLog.OnMessage` n'a pas de sender nommé (logs de sort, dégâts), donc routé vers Système plutôt que Combat. `OnChatMessage` volontairement non-abonné dans le bridge pour éviter une double émission via `OracleCombatNetBridge.TrySubmitChat` qui appelle déjà `CombatLog.AppendChat` côté receveur. Une migration V1 propre exposerait `ChatSystem.EmitCombatLog(msg)` côté serveur et basculerait `OracleCombatNetBridge` sur `ChatSystem.SendCombat`.
+- **Legacy CombatChatUI conservé** : non supprimé du codebase (utilisable en debug via menu Editor renommé). `CombatChatBootstrap` le détruit automatiquement à l'entrée en scène combat pour éviter les doublons UI.
+- **Notifications de défi/abandon** : exposées en helpers statiques `ChatSystem.NotifyChallengeReceived(name)` et `ChatSystem.NotifyOpponentForfeit(name)` à brancher dans 5.8 (`ChallengeSystem`) et `CombatInitializer.HandleOpponentForfeit` respectivement.
+- **Multi-agents bloqués par permissions Write** : les 3 sous-agents Sonnet ont chacun renvoyé un message demandant `Write(**.cs)` à autoriser. Au lieu de demander à l'utilisateur d'éditer ses settings et de relancer, Opus a repris l'écriture des fichiers directement (les briefs étaient déjà rédigés et stables). À noter pour les futures phases : pré-autoriser `Write(Assets/**)` et `Bash(mkdir:*)` pour les sous-agents.
+
+**Cas non prévus / difficultés :**
+- Permissions Write refusées pour les sous-agents (signalé dans la mémoire — recommandation : ajouter `Write(**.cs)` + `Write(**.meta)` aux permissions agent dans `~/.claude/settings.json` avant la prochaine phase multi-agents).
+- `MarkChannelRead` doit déclencher un event distinct de `OnUnreadCountIncremented` pour permettre à l'UI de rafraîchir les badges sans incrément ; ajout de `OnChannelMarkedRead` à l'API contractuelle.
+- `OpenPrivateChannel` côté ChatUI fonctionne mais sans déclencheur UI utilisateur (clic pseudo placeholder) — l'utilisateur ne peut PAS ouvrir un MP via la fenêtre Hub seule en V0.
+
+**Bugs détectés :**
+- Aucun bug détecté à l'analyse statique. À valider en ParrelSync (voir bloc tests utilisateur Phase 5.7).
+
+**Tests Unity attendus :**
+Voir bloc "Phase 5.7 — Système de Chat complet (livrée 2026-05-07, non testée)" en début de roadmap pour la liste exhaustive (16 cases à valider).
 
 ---
 
@@ -2585,3 +2841,546 @@ Aucun conflit de fichier entre agents : 1 agent par fichier touché. Les 5 ont t
 **Tests utilisateur attendus** : voir bloc "🔄 TESTS UTILISATEUR EN ATTENTE" en haut de ce document.
 
 **État après refonte UX :** Modal Profil entièrement réorganisé en 5 onglets ergonomiques. Plus de sous-modaux séparés. Toutes les fonctions des Phases 5.0→5.6 préservées. Base solide pour le polish design avec le codev. Reste 5.7 (Chat complet), 5.8 (Menu joueur + Défis), 5.9 (Classement), 5.10 (Paramètres), 5.11 (Boutique).
+
+---
+
+### [2026-05-08] — Fix P0-5 + P0-8 : team ID figée en début de combat (master switch ne casse plus l'attribution d'équipe)
+**Orchestrateur :** Claude Opus 4.7 (xhigh, solo — fix critique P0, jumelé)
+
+**Déclencheur :** roadmap testeur §1.1 / §4.4 / §6.2 — bugs jumelés bloquants Alpha. P0-5 : si le master se déconnecte en plein combat, Photon élit l'autre joueur comme nouveau master ; `GetLocalTeamId()` lit `PhotonNetwork.IsMasterClient` en temps réel et retourne soudainement 1 au lieu de 2 chez l'ex-non-master → contrôle des persos inversé, RPC envoyés sur le mauvais slot, fin de combat avec winner faux. P0-8 : conséquence directe — `OnPlayerLeftRoom` appelle `OnNetworkForfeit(GetLocalTeamId())` chez le client survivant, qui s'auto-déclare gagnant équipe 1 alors qu'il est en fait équipe 2. **Même cause racine** : la team ID est calculée dynamiquement depuis un état Photon mutable.
+
+**Périmètre :**
+- 1 fichier modifié réseau : `Assets/_Game/Scripts/Network/OracleCombatNetBridge.cs` (champs `_localTeamId` / `_slot0ActorNumber` / `_slot1ActorNumber`, méthode publique `FreezeLocalTeamForMatch()`, helper privé `EnsureLocalTeamIdFrozen()` + `IsNetworkDuelNow()`, refacto `GetLocalTeamId` / `GetLocalControlledCharacter` / `SenderMayControlSlot` / `RpcRequestForfeit` / `OnMasterClientSwitched`).
+- 1 fichier modifié combat : `Assets/_Game/Scripts/Combat/CombatInitializer.cs` (appel `OracleCombatNetBridge.Instance.FreezeLocalTeamForMatch()` après `WaitUntil(arenaGenerator.IsArenaReady)` ; refacto sites placement l. 522 et 622 pour utiliser `GetLocalTeamId()` figé au lieu de `IsMasterClient` direct).
+
+**Audit (avant code) :**
+1. Cartographie des sites `IsMasterClient` dans `OracleCombatNetBridge.cs`, classés en 2 catégories :
+   - **Sites TEAM (à figer)** : ligne 78 (`GetLocalTeamId`), ligne 91 (`GetLocalControlledCharacter`), lignes 97-98 (`SenderMayControlSlot` lit `sender.IsMasterClient` — un master switch invalide le mapping slot↔ActorNumber), ligne 440 (`RpcRequestForfeit` détermine `loserSlot` via `info.Sender.IsMasterClient`).
+   - **Sites AUTORITÉ (à laisser dynamiques)** : lignes 117/136/153 (`TrySubmit*` routage RPC), lignes 167/188/214/437/514 (`RpcMasterValidate*` refus si non-master), ligne 286 (broadcast checksum master), lignes 316/453 (filtrage RPC par sender), lignes 428/505 (routage forfait/placement). Tous doivent CONTINUER à utiliser `IsMasterClient` dynamique : le nouveau master prend le relais sur les RPC master-only sans intervention.
+2. Cartographie des appelants externes via Grep :
+   - `GetLocalTeamId()` : `CombatInitializer.cs:736` (calcul `playerWon` en fin de combat), `OracleCombatNetBridge.cs:382` (`OnDisconnectionTimeout`), `OracleCombatNetBridge.cs:405` (`OnPlayerLeftRoom`), `ForfeitConfirmDialog.cs:275` (`GetOpponentTeamId`).
+   - `GetLocalControlledCharacter()` : `CombatStatsTracker.cs:49`, `CombatHUD.cs:696/903`, `TacticalCharacter.cs:139` (`IsLocalPlayer`), `PlayerInputHandler.cs:43`, `OracleCombatNetBridge.cs:109/127/147` (`TrySubmit*`).
+   - Tous ces appelants sont sémantiquement "qui suis-je" / "quel perso je joue" → bénéficient du freeze.
+3. Sites `IsMasterClient` dans `CombatInitializer.cs` :
+   - Ligne 522 (highlight cases spawn pendant placement) : team-related → à migrer.
+   - Ligne 622 (slot soumis dans `OnCellClickedDuringPlacement`) : team-related → à migrer.
+   - Lignes 1088 / 1113 (`ResolveNetworkClass` / `ApplyNetworkPlayerNames`) : appelés en `Start()` AVANT le combat (donc avant tout master switch possible) ; sémantique "qui était master à l'arrivée en scène" — à laisser tel quel.
+4. Flow `OnMasterClientSwitched` : Photon doc confirme que `OnMasterClientSwitched` est invoqué AVANT `OnPlayerLeftRoom`. Donc à l'entrée de `OnPlayerLeftRoom` chez l'ex-non-master, `IsMasterClient = true` déjà. C'est précisément ce qui cassait `OnNetworkForfeit(GetLocalTeamId())`.
+5. Cas particuliers vérifiés :
+   - **Training** : `IsNetworkDuelNow()` retourne false → `_localTeamId = 1` (joueur = team 1, IA = team 2). Préservé.
+   - **Phase placement** : freeze fait juste avant `RunPlacement` (post-`IsArenaReady`) — sûr car les 2 joueurs sont en room (sinon le seed n'aurait pas été reçu).
+   - **Reconnexion** : non supportée en V0 (P1-3 pas fixé). Si elle l'était, l'ActorNumber pourrait changer post-reconnect → `_slot0ActorNumber`/`_slot1ActorNumber` deviendraient stale. Acceptable en l'état, à revoir lors du fix P1-3.
+
+**Stratégie retenue : Option A (figer une fois en début de combat, hook explicite)** parmi les 3 envisagées :
+- Option A : **retenue** — un champ `_localTeamId` initialisé une seule fois via `FreezeLocalTeamForMatch()` appelé par `CombatInitializer` au moment le plus sûr (post-`IsArenaReady`, pré-`RunPlacement`). Lazy fallback via `EnsureLocalTeamIdFrozen()` pour les appelants ultra précoces.
+- Option B (Custom Property `team` par player) : rejetée — latence de propagation, déjà couvert par champ local, sur-ingénierie pour le besoin V0.
+- Option C (RPC `RpcAssignTeams` master-broadcast) : rejetée — RPC supplémentaire, déterminisme local suffit.
+
+**Implémentation :**
+- **OracleCombatNetBridge.cs** :
+  - 3 champs privés : `_localTeamId` (0 = non figé, 1 ou 2 sinon), `_slot0ActorNumber`, `_slot1ActorNumber`. Tous resetés implicitement à 0 à l'`Awake` (Unity initialise les ints à 0).
+  - `FreezeLocalTeamForMatch()` publique, idempotente : si `_localTeamId != 0`, return. Hors duel réseau (`!IsNetworkDuelNow()`) → `_localTeamId = 1` directement. Sinon snapshot `IsMasterClient` au moment T → 1 ou 2, puis itération `PhotonNetwork.PlayerList` pour capturer `_slot0ActorNumber` (master courant) et `_slot1ActorNumber` (autre). Log structuré au freeze.
+  - `IsNetworkDuelNow()` privée : duplique la logique de `ShouldSendCommandsOverNetwork` mais sans le seuil `minPlayersForNetworkCombat` lié à un autre objet (en pratique identique — gardée séparée pour clarté sémantique "duel actif vs envoi RPC autorisé").
+  - `EnsureLocalTeamIdFrozen()` privée : lazy fallback si un appelant lit `GetLocalTeamId` avant `FreezeLocalTeamForMatch` (ex. UI précombat, debug build). Délègue à `FreezeLocalTeamForMatch`.
+  - `GetLocalTeamId()` : court-circuit Training (`!ShouldSendCommandsOverNetwork && _localTeamId == 0` → 1), sinon `EnsureLocalTeamIdFrozen()` puis retour `_localTeamId` (avec fallback défensif `_localTeamId == 0 ? 1 : _localTeamId`).
+  - `GetLocalControlledCharacter()` : court-circuit Training, sinon `GetLocalTeamId() == 1 ? ci.player : ci.opponent`.
+  - `SenderMayControlSlot(int, Player)` : si ActorNumbers figés non-zéro, comparaison `sender.ActorNumber == _slotXActorNumber`. Sinon fallback historique sur `sender.IsMasterClient` (compatible avec les RPC qui arrivent ultra-tôt avant `FreezeLocalTeamForMatch`, par ex. `RpcMasterValidatePlacement`). Documenté via commentaire.
+  - `RpcRequestForfeit` : `loserSlot` calculé via comparaison ActorNumber au mapping figé, fallback `IsMasterClient` si non figé. Pas de changement sémantique pour l'autre branche.
+  - `OnMasterClientSwitched` : log explicite "Team locale figée préservée = N" + commentaire P0-5/P0-8 expliquant pourquoi on NE recalcule PAS la team.
+- **CombatInitializer.cs** :
+  - Appel `OracleCombatNetBridge.Instance?.FreezeLocalTeamForMatch()` ajouté dans `InitSequence()` juste après `WaitUntil(arenaGenerator.IsArenaReady)` et avant `RunPlacement`. Justification : à ce point, les 2 joueurs sont garantis en room (le seed déterministe est reçu), le master initial est encore en place (un disconnect master en pré-arena bloquerait `IsArenaReady`).
+  - `RunPlacement()` ligne 522 : `int localTeam = OracleCombatNetBridge.Instance != null ? OracleCombatNetBridge.Instance.GetLocalTeamId() : (PhotonNetwork.IsMasterClient ? 1 : 2)` puis branche sur `localTeam == 1`. Plus robuste contre un master switch en milieu de placement.
+  - `OnCellClickedDuringPlacement` ligne 622 : `int slot = OracleCombatNetBridge.Instance.GetLocalTeamId() == 1 ? 0 : 1`. Mêmes raisons.
+
+**Arbitrages :**
+- **Hook freeze post-`IsArenaReady` plutôt que `Start()`** : `Start()` peut s'exécuter avant que le 2e joueur ait rejoint la room (la scène est chargée à ~PlayerCount=1 chez le master). Le seed reçu post-arena prouve la présence du 2e joueur, donc c'est le premier point sûr.
+- **Capturer ActorNumbers en plus de la team locale** : nécessaire pour `SenderMayControlSlot` et `RpcRequestForfeit` qui doivent identifier "ce sender contrôle quel slot ?" depuis le master courant. Sans ce mapping figé, le nouveau master post-switch interpréterait `info.Sender.IsMasterClient` à l'envers.
+- **Fallback `IsMasterClient` dans `SenderMayControlSlot` si non figé** : couvre la fenêtre courte entre `Awake` et `FreezeLocalTeamForMatch` où des RPC de placement ultra-tôt pourraient arriver. Pas dangereux car en pré-combat, master n'a pas encore eu le temps de switcher.
+- **Refactoring défensif des sites placement `CombatInitializer`** : strictement, le freeze ayant lieu pré-placement, `IsMasterClient` était encore correct au début de `RunPlacement`. Mais si le master quitte EN COURS de placement, on évite ainsi un changement d'highlights/slot soumis. Coût minime, robustesse accrue.
+- **Pas de Custom Property "team" pushée** : Option B rejetée — pas nécessaire pour V0, pourrait être ajoutée pour observateurs futurs (P3).
+- **Idempotence du freeze** : `if (_localTeamId != 0) return` au tout début. Permet appels lazy multiples sans risque.
+
+**Test mental (validation interne avant playtest) :**
+- **Scénario 1 (P0-5)** : A master, B client, freeze fait → chez A `_localTeamId=1`, slot0Actor=A, slot1Actor=B ; chez B `_localTeamId=2`, slot0Actor=A, slot1Actor=B. A se déconnecte tour 5 → `OnMasterClientSwitched(B)` chez B → `_localTeamId` reste 2 (log "Team locale figée préservée = 2"). `GetLocalTeamId()` chez B retourne 2. `GetLocalControlledCharacter()` retourne `ci.opponent`. B continue à contrôler son perso. ✓
+- **Scénario 2 (P0-8)** : suite scénario 1. `OnPlayerLeftRoom(A)` chez B → `OnNetworkForfeit(GetLocalTeamId())` = `OnNetworkForfeit(2)`. Sémantique de `CombatInitializer.OnNetworkForfeit(int winnerTeamId)` confirmée par lecture du code (`ForceEndCombat(winnerTeamId)` → flux victoire). winnerTeamId=2=B → B gagne. ✓
+- **Scénario 3 (forfait volontaire B)** : B clique Abandonner. `ForfeitConfirmDialog.GetOpponentTeamId()` = `(local==2)?1:1` = 1. `TriggerForfeit(1)` → si B est devenu master (cas après crash A) `RpcForceForfeit(1, RpcTarget.All)` direct → A absent mais B reçoit, broadcast OK. Si A toujours master, `RpcRequestForfeit(1)` envoyé → A vérifie `info.Sender.ActorNumber == _slot1ActorNumber` → loserSlot=1 → actualWinnerTeam=1 match → `RpcForceForfeit(1)`. A gagne. ✓
+- **Scénario 4 (Training)** : `IsNetworkDuelNow()` false → `_localTeamId=1` direct. `_slot0ActorNumber`/`_slot1ActorNumber` restent à 0 (jamais utilisés en Training car `ShouldSendCommandsOverNetwork` filtre les `TrySubmit*`). ✓
+- **Scénario 5 (master quitte pendant placement)** : freeze fait → B garde team 2. A part → `OnPlayerLeftRoom(A)` → `IsCombatActive` est false (combat pas démarré) → early return, pas de forfait. **Conséquence** : B reste bloqué dans `WaitUntil(netPlacement0Done && netPlacement1Done)` indéfiniment puisque A ne placera plus jamais. **Pas un bug introduit par ce fix** (préexistant). Géré par TC-4.4.5 dans la roadmap testeur — "B retourne au Hub avec un message" est une dette ouverte, ne pas fixer ici.
+
+**Risques résiduels (à valider en playtest) :**
+- **Master switch entre `Awake` et `FreezeLocalTeamForMatch`** : fenêtre théorique de quelques frames pendant `InitSequence()` avant `WaitUntil(IsArenaReady)`. Si le master quitte pendant cette fenêtre étroite, `IsMasterClient` au moment du freeze sera l'état post-switch et la team sera figée selon le NOUVEAU mapping. Acceptable car en pratique, master ne quitte pas pendant le chargement de scène (il vient juste d'entrer). À monitorer empiriquement via le log "Team figée".
+- **Reconnexion (P1-3)** : si on ajoute le support reconnexion via `AuthValues.UserId`, l'ActorNumber post-reconnect peut changer mais `_slot0ActorNumber`/`_slot1ActorNumber` resteront sur l'ancien. À refixer simultanément avec P1-3 (utiliser `UserId` au lieu d'`ActorNumber` comme clé de mapping figé).
+- **Joueur supplémentaire en room (cas anormal)** : la roadmap garantit 1v1, mais si un 3e joueur join (bug ou triche), `_slot0ActorNumber`/`_slot1ActorNumber` ne capturent que les 2 premiers du `PlayerList`. `SenderMayControlSlot` rejettera le 3e (ActorNumber inconnu), conforme à l'intention.
+
+**Dette résiduelle / observations adjacentes (non fixées par ce ticket) :**
+- **TC-4.4.5 (B figé en placement si master quitte avant 1er tour)** : préexistant, pas de retour Hub auto. Hors scope P0-5/P0-8. À traiter dans un ticket dédié (probablement combiné à TC-4.4.6 reconnexion reprise d'état).
+- **Bug observé en passant (non fixé par instruction)** : la propriété `GhostrazJauges` (typo, devrait être `GhostraJauges`) reste en place — dette cosmétique séparée.
+- **`ResolveNetworkClass` / `ApplyNetworkPlayerNames` lisent `IsMasterClient`** (CombatInitializer:1088/1113) : appelés en `Start()` avant le combat, donc avant tout master switch possible. Sémantiquement OK ; pourrait être migré vers les ActorNumbers figés en cohérence si on observe un edge case en V1.
+- **Pas de Custom Property "team" pushée** : si on veut un mode observateur P3, on devra pousser `_localTeamId` dans Photon CustomProperties au moment du freeze.
+
+**Tests utilisateur attendus :** TC-4.4.1 (master quitte en plein combat — vérifier `[OracleCombatNet] Team locale figée préservée = 2` dans la console et victoire B), TC-4.4.4 (forfait après timeout — vérifier `OnNetworkForfeit(2)` chez B). Cf. roadmap_testeur §4.4. À exécuter en ParrelSync 2 instances. **CRITIQUE** : tester avec le client master qui ferme l'app en plein milieu d'un combat (pas juste un disconnect Photon), pour vérifier que le master switch + `OnPlayerLeftRoom` enchaînent dans le bon ordre. Vérifier dans la console côté survivant : `OnMasterClientSwitched` log puis `OnPlayerLeftRoom` log puis `OnNetworkForfeit(2)`. TC-4.4.2 / TC-4.4.3 (détection inactivité / reconnexion timer) bénéficient implicitement du fix. TC-4.4.5 / TC-4.4.6 / TC-4.4.7 / TC-4.4.8 hors scope.
+
+**État après fix :** P0-5 et P0-8 résolus côté code (cause racine commune éliminée). Reste à valider en playtest. Bugs P0-4, P0-6, P0-7 inchangés (à traiter dans des tickets séparés).
+
+---
+
+### [2026-05-08] — Fix P0-3 : effets de statut appliqués localement (filet de sécurité + checksum statuts)
+**Orchestrateur :** Claude Opus 4.7 (xhigh, solo — fix critique P0)
+
+**Déclencheur :** roadmap testeur §1.1 / §4.3 / §6.2 — bug bloquant Alpha. En Ranked1v1 ParrelSync, les effets de statut (Bleed/Venin/Brulure/Shield/Thorns/Silence/Trauma/etc.) sont appliqués/tickés/consommés localement chez chaque client après réception de `RpcApplyCastSpell` ou pendant `OnTurnStart`/`OnTurnEnd`. Risques signalés : Apply/Consume Venin RPC inversé (dégâts = 0 chez B), Shield consumé chez A et pas chez B, Brûlure tick décalé d'un tour, Thorns post-mort divergent.
+
+**Périmètre :**
+- 3 fichiers modifiés : `Assets/_Game/Scripts/Combat/TacticalCharacter.cs` (helper `LogStatusMutation`, refacto Add/Remove/Tick/Expire/Absorb/Consume vers chemins centralisés loggés, `GetStatusChecksum()` trié déterministe), `Assets/_Game/Scripts/Combat/SpellResolver.cs` (sites `AddStatusEffect` annotés avec `spell?.spellName` comme source pour le diff log), `Assets/_Game/Scripts/Combat/PassiveManager.cs` (3 sites `AddStatusEffect` annotés "Toxine-auto-mark", "DernierRempart", "Camouflage").
+- 1 fichier modifié réseau : `Assets/_Game/Scripts/Network/OracleCombatNetBridge.cs` (RPC `RpcVerifyPassiveGauges` renommé en `RpcVerifyCombatState`, payload étendu à 4 ints pour inclure les checksums statuts slot 0/1).
+
+**Audit (avant code) :**
+1. Cartographie des sites de mutation de statut :
+   - **Apply via SpellResolver** : Bleed (l. 169), Brulure (l. 175), Silence (l. 191), GravityDebuff (l. 201), ReducedAttack (l. 207), Shield (l. 236), DamageReduction (l. 242), Thorns (l. 247), Invisible (l. 252), LastBreath (l. 257), Venin (l. 390). Tous appelés depuis `Resolve` qui s'exécute après `RpcApplyCastSpell` Reliable broadcast → ordre identique chez A et B.
+   - **Apply via PassiveManager** : Venin auto-marque Toxine (l. 127), Shield DernierRempart (l. 442), Invisible Camouflage (l. 454). Tous déclenchés par events locaux (`OnSpellCast`, `OnTurnStart_Passive`, `OnTurnEnd_Passive`) eux-mêmes pilotés par les RPC ordonnés.
+   - **Tick** : `ProcessTurnStartEffects` (Bleed/Venin/Brulure ticks dégâts puis tick durée pour les non-perma) + `ProcessTurnEndEffects` (DamageReduction/Thorns/Shield/ReducedAttack/Silence ticks durée). Déclenchés par `OnTurnStart`/`OnTurnEnd` du `TurnManager`, lui-même piloté par `RpcApplyEndTurn` ordered.
+   - **Consume** : `ConsumeAllVenin` (Necram Virus Fatal), `ApplyReducedAttackIfAny` (Vent de Panique), Shield absorption dans `TakeDamage`. Tous appelés depuis `SpellResolver` (donc post-RPC ordered).
+   - **Remove** : `SpellCaster:147` (Invisible auto-clear post-cast non-Invisible), `TakeDamage:641` (LastBreath consume), `RemoveAllBleed/Venin/Brulure/Debuff` via Cleanse.
+2. Vérification des sources de divergence non-déterministes :
+   - **Aléatoire** : aucune occurrence de `Random.*` dans les chemins de mutation statut. Le seul `CombatRng.Range` impactant un statut est `SpellResolver:190` (Silence ban du sort attaque) — déjà couvert P0-1, déterministe.
+   - **Structure de données** : `List<StatusEffect> activeEffects` (pas Dictionary). L'ordre d'itération est l'ordre d'insertion, identique entre A et B car les insertions suivent le flux RPC ordered. ✓
+   - **Float arithmetic** : `ApplyReducedAttackIfAny` fait `Mathf.RoundToInt(outgoingDamage * (1f - pct))`. Mêmes inputs sur A et B → même résultat. ✓
+   - **Ordre `OnDeath`** : `Die()` invoke `OnDeath` une seule fois (gardé par `if (!IsAlive) return 0;` en tête de `TakeDamage`). Le risque "Thorns post-mort déclenché chez B mais pas A" supposait un état Thorns divergent — couvert par le checksum.
+3. Verdict : **P0-3 résolu indirectement par P0-1 + ordre RPC Photon + List<> déterministe**. Pas de fix invasif requis. Filet de sécurité (logging structuré + checksum statuts) suffit pour surfacer toute divergence résiduelle au playtest.
+
+**Stratégie retenue : Option A (audit + log + checksum)** parmi les 3 envisagées :
+- Option A : **retenue** — équivalente à C dans le brief (calcul local conservé + sync via checksum). Minimaliste, P0-1 a déjà éliminé toutes les sources d'aléa, on ajoute un canal de diagnostic pour confirmer empiriquement.
+- Option B (master autoritatif sur chaque Apply/Consume via `RpcApplyStatusEffect`) : rejetée — refacto invasive (15+ sites), latence ajoutée à chaque effet, ne se justifie que si on observe une divergence résiduelle. À garder en réserve.
+- Option C (hybride : Apply via SpellResolver locaux + Apply via passifs locaux + ticks locaux + checksum) : équivalente fonctionnelle à A après audit.
+
+**Implémentation :**
+- **TacticalCharacter.cs** :
+  - Helper `LogStatusMutation(action, type, value, duration, source)` : log structuré uniforme `[StatusEffect] target=slot{X} action={A} type={T} value={V} duration={D} src={S}` avec slot stable via `OracleCombatNetBridge.Instance.GetCombatSlotForCharacter` (fallback `name` hors réseau). Actions : `Apply` / `Stack` / `Remove` / `Tick` / `Expire` / `Absorb` / `Consume` / `Cleanse`.
+  - `AddStatusEffect(StatusEffect)` désormais surcharge sur `AddStatusEffect(StatusEffect, string source)` (default = `"spell"`). Tous les chemins existants compilent sans rupture API.
+  - `RemoveStatusEffectInternal(type, source)` privé : centralise les `RemoveAll` + log.
+  - `RemoveAllBleed/Venin/Brulure/Debuff` loggés via cardinalité (`all×N`).
+  - `ConsumeAllVenin` log dédié `Consume virus-fatal×N` (somme des values + nb stacks).
+  - `ApplyReducedAttackIfAny` log dédié `consume-first-hit`.
+  - `ProcessTurnStartEffects` / `ProcessTurnEndEffects` : ajout `Tick` log sur chaque `effect.Tick()` + `Expire` log sur chaque retrait depuis `toRemove`.
+  - `TakeDamage` Shield absorption : `Absorb` log avec `value=absorbed`, `duration=remainingShield` ; `RemoveStatusEffectInternal(Shield, "depleted")` quand consommé entièrement.
+  - `TakeDamage` LastBreath : `RemoveStatusEffectInternal(LastBreath, "consume")`.
+  - `GetStatusChecksum()` public : copie + tri stable par `(int)type → value → turnsRemaining` puis hash FNV-style 17/31. Indépendant de l'ordre d'insertion (sécurité défensive même si la List<> est déjà déterministe).
+- **SpellResolver.cs** : tous les `target.AddStatusEffect(new StatusEffect(...))` annotés avec `spell?.spellName` comme `source` (cible : pouvoir tracer dans le log d'où vient chaque Apply lors d'un diff A vs B).
+- **PassiveManager.cs** : 3 sites `AddStatusEffect` annotés `"Toxine-auto-mark"`, `"DernierRempart"`, `"Camouflage"`.
+- **OracleCombatNetBridge.cs** :
+  - `BroadcastPassiveGaugeChecksum` renommé `BroadcastCombatStateChecksum` ; calcule maintenant 4 valeurs (gauge0, gauge1, status0, status1) et les envoie en `RpcTarget.Others`.
+  - `RpcVerifyPassiveGauges` renommé `RpcVerifyCombatState(int gauge0, int gauge1, int status0, int status1)` : compare chaque slot, log d'erreur dédié pour les jauges (`[PassiveManager] DESYNC jauge passif - slot=X ...`) ET pour les statuts (`[StatusEffect] DESYNC statuts - slot=X ...`).
+  - Filtre `info.Sender.IsMasterClient` conservé.
+
+**Arbitrages :**
+- **Option A plutôt que B** : l'audit a confirmé qu'aucun chemin n'est non-déterministe après P0-1. Refactorer 15+ sites en master-autoritatif coûterait 2-3× plus de RPC par tour pour une garantie redondante. Si le playtest révèle une divergence résiduelle sur un chemin spécifique, on monte ce chemin en B isolément.
+- **Renommer le RPC** plutôt que créer un nouveau : éviter la prolifération de RPC fin-de-tour (1 RPC/tour pour combat state plutôt que 2). Payload reste compact (4 ints).
+- **Tri par `(type, value, turnsRemaining)` plutôt que par ordre d'insertion** : sécurité défensive — même si la List<> est déterministe (insert ordered par RPC), un futur refactor qui changerait l'ordre d'apply (par ex. groupage par target) ne casserait pas le checksum. Coût : O(n log n) sur typiquement < 10 effets actifs = négligeable.
+- **Inclure `value` ET `turnsRemaining` dans le hash** : value pour Shield (qui décrémente partiellement à chaque hit), turnsRemaining pour Bleed/Burn/Venin (qui tickent). Si un seul des deux diverge → checksum diffère.
+- **Log `Tick`/`Expire` à la granularité par-effet** : permet de localiser exactement le tour ET l'effet qui désync, pas seulement "il y a eu une divergence ce tour". Coût : ~5-15 logs par tour, acceptable en debug build.
+- **Pas de log `Tick` pour les ticks de dégâts Bleed/Venin/Brulure** dans ProcessTurnStartEffects (le `TakeDamage` log est plus informatif via les events HP) — seul le Tick durée est loggé.
+- **Pas de re-sync auto** : volontaire, idem P0-2. On veut surfacer le bug, pas le masquer.
+- **Filet déclenché en réseau seulement** : `RpcApplyEndTurn` n'est pas appelé en Training. Aucun overhead.
+
+**Test mental (validation interne avant playtest) :**
+- TC-4.3.1 (Apply Venin) : `RpcApplyCastSpell(Inoculation)` Reliable → `Resolve` chez A et B dans le même ordre → `target.AddStatusEffect(Venin, tickVal, 3)` chez les deux → `LogStatusMutation("Apply", Venin, ...)` symétrique → checksum match. ✓
+- TC-4.3.2 (Apply puis Consume Venin) : ordre RPC garanti par Reliable, pas d'inversion possible. Apply traité en T1 chez A et B avant Consume traité en T2. ConsumeAllVenin retourne même `total` et `stacks` chez les deux → log `Consume virus-fatal×N` symétrique → dégâts identiques. ✓
+- TC-4.3.3 (Brûlure tick OnTurnStart) : `RpcApplyEndTurn` ordered → `TurnManager.EndTurn → AdvanceToNextTurn → OnTurnStart → ProcessTurnStartEffects` chez A et B dans la même séquence → `Tick`/`Expire` logs identiques → checksum match. ✓
+- TC-4.3.4 (Saignement multi-stack) : 3 `AddStatusEffect(Bleed, …)` séparés stack à stack (les types Bleed/Venin/Brulure ne mergent pas — ligne 211). Liste contient 3 instances dans le même ordre A vs B → tick somme identique → checksum identique post-tri (3 entrées même value/duration). ✓
+- TC-4.3.5 (Shield absorption) : `B.AddStatusEffect(Shield, 50, T)` chez A et B → A lance sort 80 dmg → `RpcApplyCastSpell` ordered → `TakeDamage(80, A)` chez les deux → `absorbed = min(50, 80) = 50` → `Absorb` log identique → `RemoveStatusEffectInternal(Shield, "depleted")` chez les deux → HP B identique. ✓
+- TC-4.3.6 (Shield expiration) : `Shield` est dans la liste fin-de-tour (ProcessTurnEndEffects). Tick chez A et B en même temps via `RpcApplyEndTurn` → expire en même temps → `Expire` log symétrique. ✓
+- TC-4.3.7 (Trauma -2 PA) : non implémenté (StatusEffectType.Trauma absent de l'enum) — si ajouté plus tard, bénéficiera automatiquement du filet via `AddStatusEffect`.
+- TC-4.3.9 (Thorns counter post-mort) : `TakeDamage` chez B renvoie le dmg via `attacker.TakeDamage(thorns, null, false)` AVANT `Die()`. Si Thorns expiré chez A et B en même temps (via tick fin de tour identique), le counter ne se déclenche pas. Si encore actif, il se déclenche chez les deux → A meurt aussi côté A et côté B. `OnDeath` invoque une seule fois (garde `IsAlive`). ✓
+
+**Risques résiduels (à valider en playtest) :**
+- Si une divergence de statut survient malgré P0-1, le `Debug.LogError("[StatusEffect] DESYNC statuts ...")` la révèlera dès la fin du tour suivant, et le diff des logs `[StatusEffect] target=slotN action=...` permettra d'identifier le tour ET l'effet précis.
+- **Mutation pendant itération de `ProcessTurnStartEffects`** (préexistant, non-touché) : le tick Bleed/Venin/Brulure appelle `TakeDamage` qui peut consommer Shield et provoquer un `RemoveStatusEffectInternal(Shield)` pendant le `foreach (var effect in activeEffects)`. Risque théorique d'`InvalidOperationException`. Pas reproduit en pratique car le tick passe `attacker = null` et que Shield est dans la liste "skip tick durée" mais ABSORBE le dégât... à vérifier en stress test. **Hors scope P0-3** car préexistant et non causé par ce fix.
+- **`OnDeath` callbacks non protégés** (P1-10 décès simultané) : la sub-list de subscribers à `OnDeath` est itérée dans l'ordre d'enregistrement, qui est local-side-effects-dependent. Hors scope.
+
+**Dette résiduelle / observations adjacentes (non fixées par ce ticket) :**
+- **`RpcVerifyCombatState` payload non-extensible** : 4 ints en dur. Si on veut ajouter HP/PA/PM/positions (P1-7), il faudra repasser à un payload structuré (byte[]). Acceptable pour V0.
+- **Shield absorption pendant tick** (préexistant) : voir risque résiduel ci-dessus.
+- **`StatusEffectType.Trauma` absent de l'enum** (TC-4.3.7) : à ajouter quand le sort qui l'applique sera livré ; bénéficiera automatiquement du filet.
+- **Bug observé en passant (non fixé par instruction)** : la propriété `GhostrazJauges` (typo, devrait être `GhostraJauges`) signalée en P0-2 reste en place — dette cosmétique séparée.
+- **Pas de checksum HP/PA/PM/positions** (P1-7) : hors scope. Le canal `RpcVerifyCombatState` pourra être étendu.
+
+**Tests utilisateur attendus :** TC-4.3.1, TC-4.3.2, TC-4.3.3, TC-4.3.4, TC-4.3.5, TC-4.3.6, TC-4.3.9 (cf. roadmap_testeur §4.3). TC-4.3.7 (Trauma) à différer (statut non implémenté). TC-4.3.8 (Paralysie Nightseer) à différer (Phase 3.1). À exécuter en ParrelSync 2 instances Necram vs Soulrender/Ghostra. Vérifier dans la console **les deux instances** : aucun message `[StatusEffect] DESYNC` ne doit apparaître. Si un apparaît → joindre les logs `[StatusEffect] target=slotN action=...` des deux instances pour identifier le tour exact.
+
+**État après fix :** P0-3 résolu côté code (filet en place). Reste à valider en playtest. Bugs P0-4 à P0-8 inchangés (à traiter dans des tickets séparés).
+
+---
+
+### [2026-05-08] — Fix P0-2 : jauge passif désynchronisée (filet de sécurité + checksum)
+**Orchestrateur :** Claude Opus 4.7 (xhigh, solo — fix critique P0)
+
+**Déclencheur :** roadmap testeur §1.1 / §4.2 / §6.2 — bug bloquant Alpha. En Ranked1v1 ParrelSync, les jauges `_ghostraJauges` (coups dorsaux) / `_soulrenderJauges` (accum dégâts × 60) / `_necramJauges` (auto-marque Toxine) pouvaient diverger entre les deux clients. Symptôme final : un client atteint Enragé et débloque le sort signature via `AddRuntimeSpell(...)`, l'autre reste Éveillé. Quand le 1er lance le sort signature via `RpcApplyCastSpell`, l'autre `FindSpellInDeck(name)` → null → RPC échoue silencieusement → désync grave.
+
+**Périmètre :**
+- 2 fichiers modifiés : `Assets/_Game/Scripts/Combat/PassiveManager.cs` (helper centralisé `LogGaugeMutation`, `GetGaugeChecksum`, refacto 3 sites de mutation), `Assets/_Game/Scripts/Network/OracleCombatNetBridge.cs` (RPC `RpcVerifyPassiveGauges` broadcasté par master après `RpcApplyEndTurn`).
+
+**Audit (avant code) :**
+1. Cartographie des sources de mutation jauge :
+   - **Ghostra** : `HandleSpellCast` (l. 296-328) — `_ghostraJauges++` si dorsal, déclenché par event `OnSpellCast` lui-même tiré par `caster.NotifySpellCast` à la fin de `SpellResolver.Resolve`, exécuté par `RpcApplyCastSpell` (master broadcast Reliable, ordre garanti). Le flag `_ghostraDorsalThisSpell` est mis à `true` dans `ModifyOutgoingDamage` (chemin déterministe : facing + grid déjà sync, pas de Random).
+   - **Soulrender** : `_soulrenderPendingDamage += damage` dans `ModifyOutgoingDamage`, puis flush `_soulrenderDamageAccum += pending` + `_soulrenderJauges += accum/60` dans `HandleSpellCast`. Le `damage` final intègre `MasseCritique` (proc CombatRng désormais déterministe post-P0-1) et après `target.TakeDamage` qui peut consommer `Évasif` (CombatRng aussi).
+   - **Necram** : `NotifyOffensiveHit` (auto-marque, appelé par `SpellResolver:139` sur chaque sort cat. Attack, 1 fois par cible par sort via `scratch.TryAutoMark`) et `NotifyVeninApplied` (effet `ApplyVenin` explicite, cf. Inoculation/Contagion). Aucune source aléatoire.
+2. Vérification déterminisme post-P0-1 :
+   - **Ghostra/Soulrender** : ✓ déterministes. Ordre RPC Photon Reliable + RNG seedé via P0-1.
+   - **Necram** : ✓ pour la jauge elle-même. La cohérence dépend que les statuts Venin convergent — couvert par P0-3 à venir, mais l'incrément de la jauge Necram lui-même n'est pas affecté (auto-marque sur premier hit cat. Attack = condition fonctionnelle pure, pas de RNG).
+3. Verdict : **P0-2 résolu indirectement par P0-1 + ordre RPC Photon**. Pas de fix invasif requis. Filet de sécurité (logging structuré + checksum) suffit pour surfacer toute divergence résiduelle au playtest.
+
+**Stratégie retenue : Option A (filet de sécurité)** parmi les 3 envisagées :
+- Option A (audit + log + checksum) : **retenue** — minimal, P0-1 a déjà corrigé la cause racine, on ajoute un canal de diagnostic pour confirmer empiriquement.
+- Option B (master autoritatif sur la jauge via RPC à chaque modif) : rejetée — refacto invasive, latence ajoutée, ne se justifie que si on observe une divergence résiduelle. À garder en réserve si playtest échoue.
+- Option C (sync via CustomProperty + réconciliation) : rejetée — complexité de réconciliation, peut produire des UI flashs (jauges qui jump), ne masque pas la cause racine.
+
+**Implémentation :**
+- **PassiveManager.cs** :
+  - Helper `LogGaugeMutation(delta, newValue, max, palier, trigger)` : log structuré uniforme `[PassiveManager] Jauge {Class} slot={slot} delta=+{d} new={n}/{max} palier={p} trig={trig}`. Format permettant un diff direct entre logs A/B (slot stable via `OracleCombatNetBridge.Instance.GetCombatSlotForCharacter`, fallback `character.name` si pas en réseau).
+  - Tous les sites de mutation Ghostra/Soulrender/Necram routés via ce helper (anciens `Debug.Log` ad-hoc supprimés).
+  - `GetGaugeChecksum()` public : hash déterministe (FNV-style 17/31) des 4 compteurs + 3 flags `_xxxEnrageUnlocked`. Indépendant du passif actif (les compteurs inactifs valent 0).
+- **OracleCombatNetBridge.cs** :
+  - À la fin de `RpcApplyEndTurn` (après `TurnManager.Instance.EndTurn()` local), si master → `BroadcastPassiveGaugeChecksum()` calcule chk(slot 0) + chk(slot 1) et les envoie en `RpcTarget.Others` (le master ne se compare pas à lui-même).
+  - `RpcVerifyPassiveGauges(int chk0Master, int chk1Master)` : reçu par les non-master, recalculent leurs checksums locaux, comparent. Si diff → `Debug.LogError("[PassiveManager] DESYNC jauge passif - slot={s} local={l} master={m}")`. Pas de re-sync auto (logging only) — on veut surfacer le bug sans masquer la cause.
+  - Filtre `info.Sender.IsMasterClient` pour ne pas accepter un checksum forgé.
+
+**Arbitrages :**
+- **Option A plutôt que B** : P0-1 a éliminé toutes les sources d'aléa qui pouvaient désync les jauges. Refactorer en master-autoritatif coûterait 2-3× plus de RPC par tour pour une garantie redondante. Si l'audit du playtest révèle une divergence résiduelle, on monte en B uniquement sur la source incriminée.
+- **Checksum en post-EndTurn et pas en pre-EndTurn** : on veut comparer après ticks de fin de tour (Bleed/Brulure/Venin appliqués au début du tour suivant n'affectent pas la jauge, mais le `ProcessTurnEndEffects` du tour qui se termine peut déclencher des effets qui touchent indirectement la jauge — par sécurité on compare après).
+- **Hash inclut `_soulrenderDamageAccum`** : c'est une variable interne mais elle conditionne le prochain incrément de `_soulrenderJauges`. Si elle diverge, on veut le savoir avant que l'écart se propage à la jauge visible.
+- **Hash exclut `_soulrenderPendingDamage`** : c'est une variable in-spell volatile (reset à 0 dans `HandleSpellCast`). En fin de tour elle vaut toujours 0 → inutile à hasher.
+- **`RpcTarget.Others` plutôt que `All`** : le master n'a pas besoin de se comparer à lui-même, économie d'1 RPC par tour. Cohérent avec le pattern d'autres validations master-only.
+- **Pas de mécanisme de re-sync automatique en V0** : si on re-sync silencieusement, on masque le bug. Le `LogError` force le diagnostic. Si le playtest est clean → on passera en re-sync en V1 (option de durcissement).
+- **Filet déclenché en réseau seulement** : en mode Training, `RpcApplyEndTurn` n'est jamais appelé (`CombatHUD.WireEndTurnButton` court-circuite via `TurnManager.Instance.EndTurn()` direct), donc aucun overhead.
+
+**Test mental (validation interne avant playtest) :**
+- TC-4.2.1 (Ghostra dorsal) : `ModifyOutgoingDamage` set le flag dorsal de manière déterministe (facing + grid sync) → `HandleSpellCast` incrémente `_ghostraJauges` chez A et B identiquement → checksum match en fin de tour. ✓
+- TC-4.2.2 (Soulrender accum) : `ModifyOutgoingDamage` ajoute le même damage aux deux clients (P0-1 garantit Évasif/MasseCritique déterministes) → flush identique en fin de spell → checksum match. ✓
+- TC-4.2.3 (Necram auto-marque) : `SpellResolver:139` appelle `NotifyOffensiveHit` dans le même ordre chez A et B (boucle `foreach Cell cells` déterministe car `affectedCells` calculé identiquement par `AoECalculator`) → `IncrementNecramJauges` même `count` → checksum match. ✓
+- TC-4.2.4 (palier visuel) : `NotifyPalierIfChanged` déclenché localement chez chaque client sur `OnPalierChanged` → CharacterCircle update. Si checksum match, palier match → cohérent.
+
+**Risques résiduels (à valider en playtest) :**
+- Si une divergence de jauge survient malgré P0-1, le `Debug.LogError` la révèlera dès la fin du tour suivant. Pas de fix automatique, mais diagnostic immédiat.
+- **Necram + statuts Venin** : si P0-3 introduit une désync de Venin (Apply/Consume RPC inversé chez B), le compte de marques diverge → futurs `NotifyOffensiveHit` ne diffèrent pas (auto-marque indépendante du nombre de stacks existant) mais `NotifyVeninApplied(count)` peut diverger si `count` dépend de l'état (cas `ApplyVenin` simple : `count=1` constant, donc OK). Confirmé sûr en l'état.
+- **`_soulrenderPendingDamage` reset à 0 à chaque `HandleSpellCast`** : si un sort plante avant `HandleSpellCast` (exception dans `SpellResolver.Resolve` chez un seul client), le pending peut persister chez l'autre → flush divergent au prochain sort. Improbable, mais le checksum capturera l'écart au pire le tour suivant.
+
+**Dette résiduelle / observations adjacentes (non fixées par ce ticket) :**
+- **P0-3 (effets de statut)** : prochain ticket. La jauge Necram est dépendante des statuts Venin sync ; si P0-3 fix passe par RPC master-only sur les Apply/Consume, tout est aligné. Sinon, on ajoutera un re-sync auto (Option B partielle) sur Necram.
+- **Pas de checksum HP/PA/PM/positions** (P1-7) : hors scope P0-2. Le canal `RpcVerifyPassiveGauges` pourra être étendu en passant à un payload structuré.
+- **Bug observé en passant (non fixé)** : la propriété publique `GhostrazJauges` (l. 32) a un typo (devrait être `GhostraJauges`). Pas touché ici (changer l'API publique demanderait un audit des consommateurs UI). À noter pour un refactor cosmétique futur.
+
+**Tests utilisateur attendus :** TC-4.2.1, TC-4.2.2, TC-4.2.3, TC-4.2.4 (cf. roadmap_testeur §4.2). À exécuter en ParrelSync 2 instances Soulrender vs Ghostra/Necram. Vérifier dans la console **les deux instances** : aucun message `[PassiveManager] DESYNC` ne doit apparaître. Si un apparaît → joindre les logs `[PassiveManager] Jauge ...` des deux instances pour identifier le tour exact où la divergence s'est introduite.
+
+---
+
+### [2026-05-08] — Fix P0-1 : aléatoire non-seedé en combat (déterminisme RNG gameplay)
+**Orchestrateur :** Claude Opus 4.7 (xhigh, solo — fix critique P0)
+
+**Déclencheur :** roadmap testeur §4.1 / §6.2 — bug bloquant Alpha. En Ranked1v1 ParrelSync, certains éléments stochastiques divergeaient entre les deux clients : sort banni par Silence (RNG sur l'attackPool de la cible), case de shift Camouflage (Ghostra fin de tour), proc MasseCritique (boost damage caster), proc Évasif (dodge ranged). Conséquence cascade : dégâts divergents → jauges passifs divergent → sorts signature débloqués chez un seul → RPC échouent chez l'autre.
+
+**Périmètre :**
+- 1 fichier créé : `Assets/_Game/Scripts/Combat/CombatRng.cs` (+ `.meta`)
+- 3 fichiers modifiés : `PassiveManager.cs` (3 sites), `SpellResolver.cs` (1 site), `CombatInitializer.cs` (hook init + 1 site)
+
+**Stratégie retenue : Option C (CombatRng explicite)** parmi les 3 envisagées :
+- Option A (`UnityEngine.Random.InitState` global tour par tour) : rejetée — fragile car n'importe quel VFX cosmétique consommant `UnityEngine.Random` désync le seed.
+- Option B (master autoritatif + RPC sur chaque proc) : rejetée — invasif, latence ajoutée à chaque proc, refacto majeure de PassiveManager + SpellResolver.
+- **Option C (CombatRng static avec `System.Random` instance privée)** : retenue — cantonne le RNG gameplay aux sites explicites, ne pollue pas `UnityEngine.Random` (les jitters FloatingDamage cosmétiques restent intacts), API claire (`CombatRng.Range`, `CombatRng.Value`).
+
+**Implémentation :**
+- `CombatRng.InitForMatch(int seed)` appelé dans `CombatInitializer.InitSequence` après que `arenaGenerator.IsArenaReady` soit ready, AVANT `RunPlacement` (le placement IA Training est aussi sous CombatRng pour reproductibilité, et le placement réseau ne consomme pas de RNG côté gameplay).
+- Seed dérivé : `DeterministicHash(PhotonNetwork.CurrentRoom.Name)` en duel réseau (même algo FNV-1a que `ArenaGenerator` — pas de nouveau canal Photon nécessaire), `DateTime.UtcNow.Ticks` en Training (solo, pas de divergence possible).
+- API : `Range(int, int)`, `Value` (float [0,1)), `Range(float, float)`, `Reset()` pour tests, `EnsureInitialized()` fallback défensif avec warning explicite.
+
+**Sites Random.* refactorisés (gameplay-sync) :**
+- `PassiveManager.cs:275` — Évasif dodge (`Random.value` → `CombatRng.Value`)
+- `PassiveManager.cs:294` — MasseCritique proc (idem)
+- `PassiveManager.cs:450` — Camouflage shift (`Random.Range` → `CombatRng.Range`)
+- `SpellResolver.cs:191` — Silence ban
+- `CombatInitializer.cs:541` — Placement IA Training (cohérence avec le seed combat ; pas critique en réseau car non utilisé)
+- Suppression des `using Random = UnityEngine.Random;` dans PassiveManager + SpellResolver (n'avaient plus de raison d'être après refactor).
+
+**Sites Random.* INTENTIONNELLEMENT laissés (cosmétiques ou hors-scope sync) :**
+- `FloatingDamageText.cs:77,140` — jitter visuel sur les textes flottants (purement cosmétique, divergence invisible).
+- `OpponentAI.cs:206` — choix de sort de l'IA (Training-only ; en Ranked l'adversaire est humain).
+- `PassivePool.cs:18` — sélection des passifs proposés (chaque joueur fait son propre choix, indépendamment).
+- `PassiveSelectionScreen.cs:224,240` — auto-sélect pour timeout (chaque joueur indépendant).
+- `ArenaGenerator.cs:172,1012` — génération du seed broadcast par le master (le seed lui-même peut être local au master, c'est sa propagation qui est sync).
+- `CombatInitializer.cs:180` — fallback random sur seed pour `ApplyRandomSpellDecksIfConfigured` en mode solo Training (pas atteint en duel réseau).
+
+**Arbitrages :**
+- **Choix d'Option C plutôt que A** : cantonnement strict évite le piège classique de "un VFX qui consomme Random.Range pour un nuage de particules désync tout le combat". Coût : 5 sites à toucher au lieu de 1 hook init. Bénéfice : robustesse à long terme.
+- **Pas de re-seed tour par tour** : le seed match-level suffit tant que l'ordre des appels est garanti (RPC Reliable Photon → ordre identique sur A et B). Re-seeding `seed ^ roundNumber` ajouterait de la robustesse en cas de divergence d'ordre, mais masquerait le vrai bug si une divergence apparaît. Décision : laisser tel quel, et si une divergence apparaît au playtest, on saura qu'elle vient de l'ordre des appels et pas du RNG (= meilleur diagnostic).
+- **CombatRng dans `Combat/` et non `Core/`** : le RNG est strictement combat (pas utilisé hors `Combat/Scripts`), classement par périmètre fonctionnel.
+- **Fallback `EnsureInitialized` avec warning** : protège contre l'ouverture directe d'une scène combat en Editor sans `CombatInitializer` (ex. test isolé). Pas de NRE, juste un warning qui dirige vers le bon flow.
+- **Suppression des `using Random = UnityEngine.Random;`** : ces aliases n'avaient plus aucun usage après refactor, les laisser aurait suggéré qu'on a oublié des sites.
+
+**Test mental (validation interne avant playtest) :**
+- TC-4.1.1 (Silence ban) : `SpellResolver.Resolve` appelé via `RpcApplyCastSpell` (master-broadcast Reliable) → même `attackPool` (les `ActiveSpells` sont sync via les RPC bufferisés) → même `CombatRng.Range(0, attackPool.Count)` → même sort banni. ✓
+- TC-4.1.2 (Camouflage shift) : `HandleTurnEnd` driven par `RpcApplyEndTurn` → `ShiftOneRandomCell` consomme un `CombatRng.Range` identique chez A et B. ✓
+- TC-4.1.3 (MasseCritique proc) : `HandleSpellCast` via `OnSpellCast` du caster, déclenché par `RpcApplyCastSpell` chez les deux clients dans le même ordre. ✓
+- TC-4.1.4 (Évasif dodge) : `ModifyIncomingDamage` via `TacticalCharacter.TakeDamage` dans `SpellResolver.Resolve`. Le test `attacker != null && !IsAdjacent(attacker)` skip Évasif sur les ticks Bleed/Venin/Brulure (`attacker = null`) → pas de Random consommé hors scope, donc pas de désync collatérale. ✓
+
+**Cas non prévus / difficultés :** aucun. La préexistence de `DeterministicHash(roomName)` dans `CombatInitializer` (utilisé par `ApplyRandomSpellDecksIfConfigured`) a permis de réutiliser l'infra de seed sans créer une nouvelle CustomProperty Photon. L'absence d'autres `Random.*` cachés dans `TacticalCharacter`, `SpellCaster`, `StatusEffect` (vérifié par grep complet) garantit la complétude du fix.
+
+**Risques résiduels (à valider en playtest) :**
+- **Ordre d'appel divergent** : si un effet spécifique (animation conditionnelle qui ne se déclenche que sur un client) consomme un `CombatRng.*` avant le calcul gameplay, le seed désync. Précaution : aucun site `CombatRng` introduit dans une animation/coroutine cosmétique. Audit grep post-fix confirme.
+- **Décès simultané + Thorns** (P1-10 connu) : si un perso meurt avant que l'autre tick Évasif, l'ordre des `TakeDamage` diverge. Hors scope P0-1 mais à garder en tête.
+
+**Dette résiduelle / observations adjacentes (non fixées par ce ticket) :**
+- **P0-2 (jauges passifs)** reste critique — même si le RNG est maintenant déterministe, le ticket P0-3 (effets de statut appliqués localement) peut encore désync les jauges Soulrender/Necram via des chemins indirects (ex. shield qui expire chez un seul). À traiter ensuite.
+- **P0-7 (timeout seed arène fallback random)** : si ArenaGenerator timeout sur le seed Photon, il fait `Generate()` (random local), donc deux arènes différentes. Sera reproduit aussi côté CombatRng (le fallback `DateTime.Ticks` divergerait entre A et B). Mais vu que P0-7 implique des arènes différentes, c'est déjà foutu côté rendu — le RNG combat n'est pas le maillon faible ici.
+- **Pas de logging du seed CombatRng en début de match** : ajouté dans `InitForMatch` via `Debug.Log` (déjà conforme à la recommandation §6.3 "Logger systématiquement les seed utilisés en combat").
+
+**Tests utilisateur attendus :** TC-4.1.1, TC-4.1.2, TC-4.1.3, TC-4.1.4 (cf. roadmap_testeur §4.1). À exécuter en ParrelSync 2 instances Soulrender vs Ghostra/Necram.
+
+**État après fix :** P0-1 résolu côté code. Reste à valider en playtest. Bugs P0-2 à P0-8 inchangés (à traiter dans des tickets séparés).
+
+---
+
+### [2026-05-08] — Fix P0-4 : HubPlayer destruction locale au retour Hub
+**Orchestrateur :** Claude Opus 4.7 (xhigh, fix 1-site direct sans agent)
+
+**Déclencheur :** roadmap testeur §3.2 / §6.2 — TR-3.2.3 retour Hub après combat. `HubNetworkSpawner.OnSceneLoaded` ligne 68 utilisait `Destroy(_myPlayer)` (destruction locale Unity) au lieu de `PhotonNetwork.Destroy(_myPlayer)` quand on revenait à la scène Hub avec un ancien HubPlayer encore référencé. Conséquence : si l'objet appartenait au joueur local et qu'on était encore dans la room HUB_GLOBAL, sa destruction n'était pas broadcastée → l'adversaire gardait un avatar fantôme figé sur sa scène.
+
+**Périmètre :** 1 fichier modifié, 1 site refactorisé.
+
+**Fichiers modifiés :**
+- `Assets/_Game/Scripts/Hub/HubNetworkSpawner.cs` — `OnSceneLoaded` lignes 56-71 : unification des deux branches (`scene.name != "Hub"` vs `scene.name == "Hub"`) en une seule logique. Quel que soit la scène cible, si le HubPlayer existe ET qu'on est encore connecté en room ET qu'on possède l'objet → `PhotonNetwork.Destroy()` ; sinon fallback `Destroy()` local.
+
+**Diff conceptuel :**
+```csharp
+// AVANT
+if (scene.name != "Hub") {
+    if (PhotonNetwork.IsConnected && _myPlayer.GetComponent<PhotonView>()?.IsMine == true)
+        PhotonNetwork.Destroy(_myPlayer);
+    else
+        Destroy(_myPlayer);
+} else {
+    Destroy(_myPlayer);  // ← BUG : pas de broadcast
+}
+
+// APRÈS
+if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom
+    && _myPlayer.GetComponent<PhotonView>()?.IsMine == true)
+    PhotonNetwork.Destroy(_myPlayer);
+else
+    Destroy(_myPlayer);
+```
+
+**Arbitrages :**
+- **Unification des branches** plutôt que correction isolée de la branche `else` : cohérence avec `DestroyPlayerBeforeLeave` (ligne 89-97) et `OnDestroy` (ligne 43-51) qui utilisent déjà la même garde `InRoom + IsMine`. Évite la duplication de logique et le risque de divergence future.
+- **Ajout du check `PhotonNetwork.InRoom`** : le check précédent ne testait que `IsConnected`. Or `IsConnected` peut être true alors qu'on a quitté la room (transition), et appeler `PhotonNetwork.Destroy` hors room génère une exception. Le nouveau check est strict.
+- **Ne pas toucher à `OnLeftRoom` ligne 110** : ce site fait `Destroy()` local correct car on a déjà quitté la room (PhotonNetwork.Destroy ne marcherait plus). Commentaire "filet de sécurité" préservé.
+
+**Sites adjacents vérifiés (non touchés) :**
+- `OnDestroy` ligne 43-51 : déjà correct (`PhotonNetwork.Destroy` si `InRoom`).
+- `DestroyPlayerBeforeLeave` ligne 89-97 : déjà correct (broadcast si `InRoom`, sinon local).
+- `OnLeftRoom` ligne 108-112 : Destroy local correct car post-LeaveRoom.
+
+**Test mental :**
+- TR-3.2.3 (retour Hub après combat, instance A et B) : combat finit, A et B `LoadScene("Hub")`. `OnSceneLoaded("Hub")` exécuté. Si `_myPlayer` est non-null et qu'on est encore en room (cas reload Hub direct), broadcast `PhotonNetwork.Destroy` → l'autre client voit l'avatar disparaître proprement. Si `_myPlayer` est null (cas normal post-LeaveRoom Ranked1v1), pas d'effet. Avatar fantôme corrigé. ✓
+
+**Risques résiduels :**
+- Aucun introduit. Le fix est strictement plus permissif (broadcast quand possible) et plus défensif (check `InRoom` ajouté).
+
+**Dette résiduelle / observations adjacentes :**
+- Le scénario exact où `_myPlayer` se retrouvait non-null à `OnSceneLoaded("Hub")` reste flou (probablement un reload direct ou un edge case de transition). Le fix couvre tous les cas, mais si un playtest révèle d'autres avatars fantômes, vérifier les flows alternatifs (annulation matchmaking pendant LoadLevel, etc.).
+- Hors scope : P0-6 (race LoadLevel master vs non-master au matchmaking) peut produire des cas où un client charge la scène combat sans avoir bien quitté HUB_GLOBAL — cela créera des avatars fantômes différents, à fixer séparément.
+
+**Tests utilisateur attendus :** TR-3.2.3 (retour Hub après combat sans avatar fantôme), TR-3.2.4 (quitter Hub vers matchmaking), TR-3.2.2 (avatar disparaît au départ joueur). Cf. roadmap_testeur §3.2.
+
+**État après fix :** P0-4 résolu côté code. Reste à valider en playtest. P0-6 et P0-7 inchangés (tickets séparés).
+
+---
+
+### [2026-05-08] — Fix P0-6 : race LoadLevel master vs non-master au matchmaking
+**Orchestrateur :** Claude Opus 4.7 (xhigh, fix 2-sites direct sans agent)
+
+**Déclencheur :** roadmap testeur §3.1 (TR-3.1.5, TR-3.1.7) / §3.6 (TR-3.6.1, TR-3.6.4) / §6.2 — `PhotonNetwork.AutomaticallySyncScene` est une propriété **locale par client** (non répliquée). `HubMatchmaker.StartSearch1v1` la passait à `true` localement, mais entre le moment où A (master) le faisait et le moment où B le faisait, il existait une fenêtre de race. Si A appelait `PhotonNetwork.LoadLevel("Ranked1v1")` avant que B n'ait toggle sa propriété, B restait en HUB_GLOBAL pendant que A entrait seul en combat. Le toggle `= false` dans `CancelSearch` aggravait le problème en réintroduisant un état désactivé après chaque annulation.
+
+**Périmètre :** 2 fichiers modifiés, 4 sites refactorisés.
+
+**Audit (sites `AutomaticallySyncScene`) :**
+- `OracleNetworkHub.cs:50` — `Awake` lit le champ inspector (par défaut `false` partout : NetworkRoot.prefab, Boot_Network.unity).
+- `OracleNetworkHub.cs:151` — guard avant `LoadLevel` legacy (Boot_Network), `combatSceneName` vide en pratique.
+- `HubMatchmaker.cs:58` — `= true` dans `StartSearch1v1` (source de race).
+- `HubMatchmaker.cs:82` — `= false` dans `CancelSearch` (toggle off dangereux).
+
+**Audit (sites `LoadLevel`) :** 2 sites actifs, tous deux gardés `IsMasterClient`.
+- `HubMatchmaker.TryStartCombat` ligne 179 (matchmaking V1, flow nominal).
+- `OracleNetworkHub.OnJoinedRoom` ligne 152 (legacy Boot_Network, dormant car `combatSceneName=""`).
+
+**Statut OracleNetworkHub :** **actif** en production. Le composant est embarqué dans `NetworkRoot.prefab` (guid `a1b2c3d4...`) instancié dans Hub.unity et Training.unity. Boot_Network.unity en contient une copie dérivée — restée comme bootstrap dev mais pas dans le flow utilisateur (MainMenu est en 1ère position de BuildSettings, MainMenu→Hub via `SceneManager.LoadScene`).
+
+**Stratégie retenue : Option A — `AutomaticallySyncScene = true` permanent dès `OnConnectedToMaster`.**
+
+Rejetées :
+- **Option B** (set au join de la matchmaking room) : nécessite gérer toutes les voies d'entrée (JoinRandomOrCreateRoom callback success vs OnJoinedRoom) et reste vulnérable si un nouveau flow contourne le hook.
+- **Option C** (Custom Property room synchronisée) : redondant avec A et plus complexe.
+- **Option D** (attente N frames avant LoadLevel) : hack fragile, à éviter.
+
+Justification A : la propriété est locale par client → activer en permanence au plus tôt (dès `OnConnectedToMaster`) garantit qu'elle est `true` chez tous les clients connectés au moment de tout `PhotonNetwork.LoadLevel`. Pas d'effet secondaire identifié : aucune scène hors combat n'appelle `PhotonNetwork.LoadLevel` (le hub est statique, retours hub passent par `SceneManager.LoadScene` local). Robuste face au reconnect (le hook `OnConnectedToMaster` rejoue à chaque reconnexion).
+
+**Fichiers modifiés :**
+- `Assets/_Game/Scripts/Network/OracleNetworkHub.cs` :
+  - `Awake` ligne 47-54 : commentaire de transition ajouté ; init initiale conservée pour mode offline éventuel.
+  - `OnConnectedToMaster` lignes 122-138 : ajout d'un set `PhotonNetwork.AutomaticallySyncScene = true` idempotent (ne logge que si l'état change) avant le reste de la logique. Log `[OracleNet] AutomaticallySyncScene activé en permanence (P0-6).` pour traçabilité.
+  - Tooltip du champ `automaticallySyncScene` ligne 21 : marqué legacy / ignoré post-P0-6.
+  - Ligne 154-156 (`OnJoinedRoom` LoadLevel guard) : commentaire explicatif "site legacy Boot_Network" — code inchangé pour ne pas casser l'opt-in inspector.
+- `Assets/_Game/Scripts/Hub/HubMatchmaker.cs` :
+  - `StartSearch1v1` ligne 56-58 : suppression du `PhotonNetwork.AutomaticallySyncScene = true`. Commentaire P0-6 expliquant pourquoi le toggle devient redondant et nuisible.
+  - `CancelSearch` ligne 82-84 : suppression du `PhotonNetwork.AutomaticallySyncScene = false`. Commentaire P0-6 confirmant l'absence de side-effect (hub n'utilise pas LoadLevel).
+
+**Diff conceptuel (cœur du fix) :**
+```csharp
+// AVANT (HubMatchmaker.StartSearch1v1)
+public void StartSearch1v1() {
+    if (IsSearching) return;
+    IsSearching = true;
+    PhotonNetwork.AutomaticallySyncScene = true; // race : set local seulement, pas garanti chez l'autre client
+    ...
+}
+
+// AVANT (HubMatchmaker.CancelSearch)
+public void CancelSearch() {
+    if (!IsSearching) return;
+    IsSearching = false;
+    PhotonNetwork.AutomaticallySyncScene = false; // toggle off => recrée la race au prochain search
+    ...
+}
+
+// APRÈS (OracleNetworkHub.OnConnectedToMaster)
+public override void OnConnectedToMaster() {
+    if (!PhotonNetwork.AutomaticallySyncScene) {
+        PhotonNetwork.AutomaticallySyncScene = true;
+        Debug.Log("[OracleNet] AutomaticallySyncScene activé en permanence (P0-6).");
+    }
+    ...
+}
+// HubMatchmaker n'y touche plus.
+```
+
+**Hook d'init choisi :** `OracleNetworkHub.OnConnectedToMaster`. Justifications :
+1. Singleton `DontDestroyOnLoad` — initialisé une seule fois pour toute la session.
+2. `OnConnectedToMaster` est le hook le plus précoce qui garantit que Photon est prêt à recevoir les changements de propriétés. C'est aussi le point rejoué automatiquement à chaque reconnexion (préservation post-disconnect).
+3. Présent dans toutes les scènes utilisateur (Hub.unity, Training.unity via NetworkRoot prefab).
+4. Idempotent : guard `if (!PhotonNetwork.AutomaticallySyncScene)` évite les logs redondants au cycle de reconnect.
+
+**Sites adjacents vérifiés (non touchés) :**
+- `OracleNetworkHub.OnJoinedRoom` ligne 154 (legacy Boot_Network LoadLevel) : laissé tel quel (opt-in via champ inspector, dormant en pratique).
+- `HubNetworkSpawner.OnConnectedToMaster` : ne touche pas à sync, rejoint juste HUB_GLOBAL — pas de conflit.
+- `Awake` set initial : conservé pour ne pas changer le comportement avant connexion (mode offline / Training direct).
+
+**Tests mentaux :**
+- **Scénario 1 (P0-6 nominal — A et B simultanés)** : A et B sont déjà dans HUB_GLOBAL → leur `OnConnectedToMaster` a tiré au boot Hub → sync = true chez les deux. Click simultané → A devient master de la room matchmaking, fait `LoadLevel("Ranked1v1")` → B suit automatiquement (sync = true). ✓
+- **Scénario 2 (B clique 5s après A)** : idem ; sync est true en permanence chez les deux. ✓
+- **Scénario 3 (A annule recherche)** : `CancelSearch` n'éteint plus sync → reste à true. Aucun side-effect car HUB_GLOBAL n'invoque jamais `PhotonNetwork.LoadLevel`. ✓
+- **Scénario 4 (Reconnect)** : déconnexion → `OnConnectedToMaster` rejoué à la reconnexion → sync remise à true. ✓
+- **Scénario 5 (Boot_Network legacy)** : si on lance Boot_Network manuellement en dev, `Awake` hérite encore du champ inspector (`automaticallySyncScene = false`), MAIS `OnConnectedToMaster` la force à true ensuite. Le `LoadLevel` legacy ligne 152 reste gardé par le champ inspector — donc dormant tant que personne ne coche manuellement la case. Comportement sûr. ✓
+- **Scénario 6 (Retour Hub après combat)** : `SceneManager.LoadScene("Hub")` est local (pas Photon) → `AutomaticallySyncScene` n'a aucun effet. Comportement préservé. ✓
+- **Scénario 7 (Training mode)** : Training n'utilise pas Photon (mode solo). `AutomaticallySyncScene` est inopérante en l'absence de connexion. ✓
+
+**Tests utilisateur attendus :** TR-3.1.5 (`AutomaticallySyncScene` propagation), TR-3.6.1 (queue + match found), TR-3.6.2 (annulation), TR-3.6.4 (master quitte juste avant LoadLevel — bug stress test). Cf. roadmap_testeur §3.1, §3.6.
+
+**Risques résiduels :**
+- Aucun risque introduit identifié. Le set permanent à `true` est strictement plus sûr que le toggle local — la propriété ne déclenche d'effet que si quelqu'un appelle `PhotonNetwork.LoadLevel`, ce qui n'arrive que dans `HubMatchmaker.TryStartCombat` (gardé `IsMasterClient`) et le legacy Boot_Network (gardé champ inspector).
+- Si un futur flow ajoutait un `PhotonNetwork.LoadLevel` accidentel sans intention de répliquer, tous les clients suivraient — surface réduite acceptable, à documenter dans la convention de code.
+
+**Dette résiduelle / observations adjacentes :**
+- TR-3.1.7 (Boot_Network avec `automaticallySyncScene = false`) : le champ inspector du prefab `NetworkRoot.prefab` reste à `false` (et donc Boot_Network.unity hérite). Inchangé volontairement : cocher la case côté inspector demanderait un commit binaire YAML (.prefab + .unity) et n'apporte rien — le hook `OnConnectedToMaster` force `true` en runtime. Le champ ne sert plus que comme valeur d'amorce avant connexion (rare).
+- TR-3.6.4 (master kill 50ms avant LoadLevel) : couvert partiellement par ce fix (sync = true chez B, donc si la migration master fait que B prend le relais, B est prêt). Cas extrême "A meurt après set propriété mais avant que B reçoive l'event de migration" reste théoriquement possible — à valider en playtest. Hors scope strict P0-6 (forfait master == ticket déconnexion).
+- `ChallengeSystem.cs:157` : commentaire de placeholder V1 mentionnant "AutomaticallySyncScene = true ; host call LoadLevel" — laissé tel quel, sera revu quand le launch défi sera implémenté (V1).
+
+**Bug observé en passant (non fixé par instruction) :** le champ `automaticallySyncScene` du prefab `NetworkRoot.prefab` et de Boot_Network.unity reste à `false` alors qu'il est désormais ignoré au runtime. Cosmétique (le runtime force `true`), mais peut induire en erreur un futur dev qui inspecte la valeur. Dette UI laissée volontairement (pas de modification YAML pour un effet purement informatif).
+
+**État après fix :** P0-6 résolu côté code. Reste à valider en playtest (TR-3.1.5, TR-3.6.1, TR-3.6.2). P0-7 inchangé (ticket séparé — fallback seed arène random).
+
+---
+
+### [2026-05-08] — Fix P0-7 : seed arène fallback random au timeout
+**Orchestrateur :** Claude Opus 4.7 (xhigh, fix 2-sites direct sans agent)
+
+**Déclencheur :** roadmap testeur §1.1 (P0-7) / §4.5 (TC-4.5.1, TC-4.5.2, TC-4.5.6) / §6.2 — En Ranked1v1, `ArenaGenerator.NetworkGenerateRoutine` faisait que le master pose un seed aléatoire (`Random.Range(0, int.MaxValue)`) dans `Room.CustomProperties["arena_seed_<sceneName>"]`. Les non-masters attendent jusqu'à 10 s la propagation. **Si timeout** (lag réseau, race extrême master pas encore en `Start()`, perte event Photon), le client tombait sur `Generate()` sans seed → `ResolveEffectiveSeed()` → `Random.Range` **local** → arène complètement différente du master. Conséquences en cascade : positions des obstacles divergent, donc les zones de spawn diffèrent, donc les déplacements validés contre la grille locale passent chez A et pas chez B. Toute la suite du combat désynchronisée. P0-1 (RNG combat déterministe) ne sert à rien si l'arène elle-même diverge.
+
+**Périmètre :** 2 fichiers modifiés, 1 fonction promue d'`internal`, 0 fichier créé.
+
+**Audit (sites `DeterministicHash`) :**
+- Définition unique `static int DeterministicHash(string s)` dans `CombatInitializer.cs:296` (FNV-1a, indépendant de la plateforme contrairement à `string.GetHashCode`).
+- Appelée en 2 sites internes : `ApplyRandomSpellDecksIfConfigured:179` (deck random sync) et `InitSequence:435` (seed CombatRng).
+- ArenaGenerator n'utilisait pas cette fonction — divergence d'architecture corrigée par ce fix.
+
+**Audit (sites `Generate` ArenaGenerator) :** signature unique `public void Generate(int? overrideSeed = null)`. Aucun appelant externe au fichier. 4 sites internes : `Start()` solo, `WaitForRoomThenGenerate` fallback no-room, `NetworkGenerateRoutine` succès broadcast, `NetworkGenerateRoutine` timeout. Le **seul site buggé** est le timeout réseau (les 3 autres sont volontaires : solo Editor, scène ouverte hors flow, propagation OK).
+
+**Audit (clé CustomProperty) :** `ARENA_SEED_PROP_PREFIX = "arena_seed_"` + `SceneManager.GetActiveScene().name`. Hub et Ranked1v1 ont des clés différentes (`arena_seed_Hub` vs `arena_seed_Ranked1v1`) → indépendance correcte entre scènes successives dans la même room. Pas modifié.
+
+**Stratégie retenue : Option C — Fallback déterministe via `DeterministicHash(roomName)` + log warning explicite.**
+
+Rejetées :
+- **Option A** (fallback déterministe sans warning) : prive d'observabilité ; impossible de mesurer la fréquence du timeout en playtest.
+- **Option B** (bloquer + retour Hub forcé au timeout) : UX dégradée, MMR/XP non attribués, et le timeout peut être déclenché par un hiccup réseau bénin. Trop agressif pour un signal qui peut ne jamais arriver en pratique.
+
+Justification C : pas d'UX dégradée, diagnostic clair (`Debug.LogWarning` lors du timeout) + log seed final structuré (source = MasterBroadcast / TimeoutFallback) permettant le diff entre A et B en playtest. Le fallback déterministe garantit que **les deux clients calculent le même seed sans dépendre de la propagation Photon** — `DeterministicHash(roomName)` est pure, idempotente, identique sur les deux machines. Si après playtest on constate que le timeout n'arrive jamais, on peut serrer en B ; sinon C est la bonne ligne de défense.
+
+**Cohérence avec P0-1 :** `CombatRng.InitForMatch(DeterministicHash(roomName))` et `ArenaGenerator.NetworkGenerateRoutine` partagent désormais la **même fonction `DeterministicHash`** sur la **même clé `roomName`**. Si l'un change, l'autre suit. Plus de divergence possible entre l'arène et le RNG combat.
+
+**Fichiers modifiés :**
+- `Assets/_Game/Scripts/Combat/CombatInitializer.cs` :
+  - Ligne 295-305 : `DeterministicHash` promue de `static` privée à `internal static` pour permettre à `ArenaGenerator` (même assembly Assembly-CSharp) d'appeler la même fonction. Commentaire ajouté justifiant l'exposition (cohérence CombatRng <-> arène).
+- `Assets/_Game/Scripts/Core/ArenaGenerator.cs` :
+  - `NetworkGenerateRoutine` lignes 158-220 : refactor du seed master + fallback timeout.
+    - Calcul `int deterministicSeed = CombatInitializer.DeterministicHash(room.Name)` au début de la routine, partagé entre branche master broadcast et branche timeout.
+    - Master pose désormais `arenaConfig.seed >= 0 ? arenaConfig.seed : deterministicSeed` (FNV-1a au lieu de `Random.Range`). Le mode "seed config" (≥0) reste intact pour tests reproductibles.
+    - Log master broadcast enrichi : indique la source (`ArenaConfig` ou `DeterministicHash(roomName)`).
+    - Branche succès : log seed final structuré `[ArenaGenerator] Seed final={seed} source=MasterBroadcast room={N} master={B} key={K}` — permet diff A/B en playtest.
+    - Branche timeout : `Debug.LogError` remplacé par `Debug.LogWarning` (l'arène n'est plus catastrophiquement désynchronisée, juste un signal réseau anormal) + appel `Generate(deterministicSeed)` au lieu de `Generate()` random. Log seed final structuré `source=TimeoutFallback`.
+
+**Diff conceptuel (cœur du fix) :**
+```csharp
+// AVANT (ArenaGenerator.NetworkGenerateRoutine)
+if (PhotonNetwork.IsMasterClient && !room.CustomProperties.ContainsKey(key)) {
+    int seedToBroadcast = arenaConfig.seed >= 0
+        ? arenaConfig.seed
+        : Random.Range(0, int.MaxValue);   // <-- random local non reproductible
+    room.SetCustomProperties(...);
+}
+// ... attente 10s ...
+Debug.LogError("Timeout — arènes probablement désynchronisées.");
+Generate();   // <-- ResolveEffectiveSeed() → Random.Range → DIVERGENCE TOTALE
+
+// APRÈS
+int deterministicSeed = CombatInitializer.DeterministicHash(room.Name);
+
+if (PhotonNetwork.IsMasterClient && !room.CustomProperties.ContainsKey(key)) {
+    int seedToBroadcast = arenaConfig.seed >= 0
+        ? arenaConfig.seed
+        : deterministicSeed;   // <-- même fonction sur les deux clients
+    room.SetCustomProperties(...);
+}
+// ... attente 10s ...
+Debug.LogWarning("Timeout — fallback déterministe via DeterministicHash(roomName).");
+Generate(deterministicSeed);   // <-- même seed que le master aurait posé
+```
+
+**Tests mentaux :**
+- **Scénario 1 (nominal)** : A master, B client. A `Start()` ArenaGenerator → calcule `seed = DeterministicHash(room.Name)` → pose CustomProperty + `Generate(seed)`. B reçoit la propriété → `Generate(même seed)`. Arène identique. ✓
+- **Scénario 2 (timeout simulé)** : A pose le seed correctement. B en lag réseau ne reçoit pas la propriété avant 10 s. B timeout → `Generate(DeterministicHash(room.Name))`. **B calcule le même seed que A** (FNV-1a est pure, room.Name est identique). Arène identique. Log warning visible côté B pour diagnostic. ✓
+- **Scénario 3 (race extrême — B avant A)** : B `Start()` ArenaGenerator avant A. B attend la CustomProperty. A arrive un peu après → pose la CustomProperty. B reçoit dans la fenêtre 10 s → `Generate(seed master)`. ✓
+- **Scénario 4 (master crash avant Generate)** : A crash avant de poser la CustomProperty. B timeout → `Generate(DeterministicHash(room.Name))`. A jamais générée. Combat invalide de toute façon (1 joueur dans la scène) — couvert par les autres P0 (forfait disconnect, ticket séparé). Pas de divergence d'arène avant l'avortement. ✓
+- **Scénario 5 (Training solo)** : `synchronizeWithRoom = false` ou pas en room → `Start()` appelle `Generate()` directement → `ResolveEffectiveSeed()` → `arenaConfig.seed` (≥0) ou `Random.Range` local. **Comportement préservé**, fix n'impacte que la branche réseau. ✓
+- **Scénario 6 (Hub multi-joueurs)** : Hub utilise aussi `synchronizeWithRoom = true` (NetworkRoot connecté à HUB_GLOBAL). Clé CustomProperty `arena_seed_Hub` distincte de `arena_seed_Ranked1v1`. Master Hub pose `DeterministicHash("HUB_GLOBAL")` (ou nom équivalent), tous les clients Hub voient le même décor. ✓
+- **Scénario 7 (room name change)** : impossible — Photon room name est stable pendant la durée de vie de la room. Aucun risque de divergence en cours de combat.
+
+**Tests utilisateur attendus :** TC-4.5.1 (arène identique A et B en Ranked1v1), TC-4.5.2 (positions obstacles symétriques sur les deux clients), TC-4.5.6 (timeout simulé via lag réseau — vérifier `Debug.LogWarning` côté retardataire et arène toujours identique). Cf. roadmap_testeur §4.5.
+
+**Risques résiduels :**
+- Seed prévisible (par room name). Acceptable en alpha — la room name Photon est pseudo-random côté serveur (matchmaking V1) et même si elle était lisible par un attaquant, le pire est qu'il puisse anticiper le layout d'arène d'un match auquel il n'est pas inscrit. Pas de risque compétitif tant que les rooms sont privées au matchmaking.
+- Si à long terme on veut un seed totalement imprévisible, il suffira de faire poser au master `DeterministicHash(room.Name + GUID.NewGuid())` en CustomProperty au moment du match, et de garder le fallback `DeterministicHash(room.Name)` au timeout (compromis : timeout = layout connu). Hors scope V0.
+- Le timeout devient un signal silencieux (warning au lieu de error). Si la fréquence est non négligeable en playtest, diagnostiquer le réseau Photon en priorité (configuration région, ping, bande passante).
+
+**Dette résiduelle / observations adjacentes :**
+- `ResolveEffectiveSeed()` (ligne 1008-1013) reste avec `Random.Range` en fallback solo. Volontaire : en mode Training / Editor solo, l'absence de reproductibilité est sans conséquence (pas de second client à synchroniser). Commentaire de la fonction met en garde contre son usage en flow réseau, conforme à la nouvelle architecture.
+- `arenaConfig.seed >= 0` reste prioritaire sur `DeterministicHash(roomName)` côté master. Volontaire : permet de forcer un layout spécifique pour des tests reproductibles via l'inspector ArenaConfig sans toucher au code. En production V0, `arenaConfig.seed` est laissé à `-1` (par défaut) → flow nominal FNV-1a roomName.
+- `DeterministicHash` est désormais référencée par 2 fichiers (CombatInitializer + ArenaGenerator). Si une 3e dépendance émerge, on extraira une `static class DeterministicHashUtil` dans `Assets/_Game/Scripts/Utils/`. Pas justifié pour l'instant (overhead pour zéro gain).
+
+**Bug observé en passant (non fixé par instruction) :** aucun nouveau bug détecté pendant l'audit. Le seul comportement adjacent à surveiller est `WaitForRoomThenGenerate` ligne 124-147 qui logge un warning si pas de room après 15 s — comportement correct (lancement direct depuis Editor sur la scène), pas à toucher.
+
+**État après fix :** P0-7 résolu côté code. Reste à valider en playtest (TC-4.5.1, TC-4.5.2, TC-4.5.6). Tous les bugs P0-1 à P0-8 sont désormais traités côté code en attente de validation playtest.

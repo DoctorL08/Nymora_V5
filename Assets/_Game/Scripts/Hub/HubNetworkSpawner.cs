@@ -55,18 +55,15 @@ public class HubNetworkSpawner : MonoBehaviourPunCallbacks
     {
         if (_myPlayer != null)
         {
-            if (scene.name != "Hub")
-            {
-                // PhotonNetwork.Destroy nécessaire car HubPlayer est un objet réseau.
-                if (PhotonNetwork.IsConnected && _myPlayer.GetComponent<PhotonView>()?.IsMine == true)
-                    PhotonNetwork.Destroy(_myPlayer);
-                else
-                    Destroy(_myPlayer);
-            }
+            // HubPlayer est un objet réseau : si on est encore dans la room et qu'on le possède,
+            // PhotonNetwork.Destroy broadcaste la destruction. Sinon (room déjà quittée, déconnecté,
+            // ou objet appartenant à un autre client) on tombe sur un Destroy local.
+            // Sans ce broadcast, les autres clients gardent un avatar fantôme.
+            if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom
+                && _myPlayer.GetComponent<PhotonView>()?.IsMine == true)
+                PhotonNetwork.Destroy(_myPlayer);
             else
-            {
                 Destroy(_myPlayer);
-            }
             _myPlayer = null;
         }
 

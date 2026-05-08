@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using Random = UnityEngine.Random;
 
 public static class SpellResolver
 {
@@ -167,13 +166,13 @@ public static class SpellResolver
 
                 case SpellEffectType.Bleed:
                     if (target == null) break;
-                    target.AddStatusEffect(new StatusEffect(StatusEffectType.Bleed, effect.value, effect.duration, true));
+                    target.AddStatusEffect(new StatusEffect(StatusEffectType.Bleed, effect.value, effect.duration, true), spell?.spellName ?? "spell");
                     sec.Add($"{Fmt(target)} : <color=#FF4444>Saignement</color> (<color=#FF6B6B>-{effect.value}</color>/tour, {effect.duration}T)");
                     break;
 
                 case SpellEffectType.Brulure:
                     if (target == null) break;
-                    target.AddStatusEffect(new StatusEffect(StatusEffectType.Brulure, effect.value, effect.duration, true));
+                    target.AddStatusEffect(new StatusEffect(StatusEffectType.Brulure, effect.value, effect.duration, true), spell?.spellName ?? "spell");
                     sec.Add($"{Fmt(target)} : <color=#FF8844>Brûlure</color> (<color=#FF6B6B>-{effect.value}</color>/tour, {effect.duration}T)");
                     break;
 
@@ -188,8 +187,8 @@ public static class SpellResolver
                                 attackPool.Add(s);
                         SpellData banned = null;
                         if (attackPool.Count > 0)
-                            banned = attackPool[Random.Range(0, attackPool.Count)];
-                        target.AddStatusEffect(new StatusEffect(StatusEffectType.Silence, 0, effect.duration, true, banned));
+                            banned = attackPool[CombatRng.Range(0, attackPool.Count)];
+                        target.AddStatusEffect(new StatusEffect(StatusEffectType.Silence, 0, effect.duration, true, banned), spell?.spellName ?? "spell");
                         if (banned != null)
                             sec.Add($"{Fmt(target)} : <color=#BB88FF>Silence</color> — sort Attaque banni : <b>{banned.spellName}</b> ({effect.duration} tour{(effect.duration > 1 ? "s" : "")})");
                         else
@@ -199,13 +198,13 @@ public static class SpellResolver
 
                 case SpellEffectType.GravityDebuff:
                     if (target == null) break;
-                    target.AddStatusEffect(new StatusEffect(StatusEffectType.GravityDebuff, 0, effect.duration, true));
+                    target.AddStatusEffect(new StatusEffect(StatusEffectType.GravityDebuff, 0, effect.duration, true), spell?.spellName ?? "spell");
                     sec.Add($"{Fmt(target)} : <color=#BB88FF>Gravité</color> ({effect.duration}T)");
                     break;
 
                 case SpellEffectType.ReduceFirstAttack:
                     if (target == null) break;
-                    target.AddStatusEffect(new StatusEffect(StatusEffectType.ReducedAttack, effect.value, effect.duration, true));
+                    target.AddStatusEffect(new StatusEffect(StatusEffectType.ReducedAttack, effect.value, effect.duration, true), spell?.spellName ?? "spell");
                     sec.Add($"{Fmt(target)} : Frappe réduite ({effect.duration}T)");
                     break;
 
@@ -234,28 +233,28 @@ public static class SpellResolver
                     break;
 
                 case SpellEffectType.Shield:
-                    caster.AddStatusEffect(new StatusEffect(StatusEffectType.Shield, effect.value, effect.duration));
+                    caster.AddStatusEffect(new StatusEffect(StatusEffectType.Shield, effect.value, effect.duration), spell?.spellName ?? "spell");
                     scratch.AddShieldBatch(caster, effect.value);
                     sec.Add($"{Fmt(caster)} : <color=#4499FF>Bouclier +{effect.value} PV</color>");
                     break;
 
                 case SpellEffectType.DamageReduction:
-                    caster.AddStatusEffect(new StatusEffect(StatusEffectType.DamageReduction, effect.value, effect.duration));
+                    caster.AddStatusEffect(new StatusEffect(StatusEffectType.DamageReduction, effect.value, effect.duration), spell?.spellName ?? "spell");
                     sec.Add($"{Fmt(caster)} : Réduction <color=#4499FF>-{effect.value} dmg</color> ({effect.duration}T)");
                     break;
 
                 case SpellEffectType.Thorns:
-                    caster.AddStatusEffect(new StatusEffect(StatusEffectType.Thorns, effect.value, effect.duration));
+                    caster.AddStatusEffect(new StatusEffect(StatusEffectType.Thorns, effect.value, effect.duration), spell?.spellName ?? "spell");
                     sec.Add($"{Fmt(caster)} : <color=#88FF44>Épines</color> ({effect.value} dmg, {effect.duration}T)");
                     break;
 
                 case SpellEffectType.Invisible:
-                    caster.AddStatusEffect(new StatusEffect(StatusEffectType.Invisible, 0, effect.duration));
+                    caster.AddStatusEffect(new StatusEffect(StatusEffectType.Invisible, 0, effect.duration), spell?.spellName ?? "spell");
                     sec.Add($"{Fmt(caster)} : Invisible ({effect.duration}T)");
                     break;
 
                 case SpellEffectType.LastBreath:
-                    caster.AddStatusEffect(new StatusEffect(StatusEffectType.LastBreath, 1, effect.duration));
+                    caster.AddStatusEffect(new StatusEffect(StatusEffectType.LastBreath, 1, effect.duration), spell?.spellName ?? "spell");
                     sec.Add($"{Fmt(caster)} : <color=#FFFF44>Second Souffle</color> actif");
                     break;
 
@@ -388,7 +387,7 @@ public static class SpellResolver
                     if (spell != null && spell.excludeCasterFromHarmfulAoE && target == caster) break;
                     var pm_av = caster.GetComponent<PassiveManager>();
                     int tickVal = pm_av != null ? pm_av.GetVeninTickValue() : effect.value;
-                    target.AddStatusEffect(new StatusEffect(StatusEffectType.Venin, tickVal, effect.duration, true));
+                    target.AddStatusEffect(new StatusEffect(StatusEffectType.Venin, tickVal, effect.duration, true), spell?.spellName ?? "spell");
                     pm_av?.NotifyVeninApplied(1);
                     sec.Add($"{Fmt(target)} : <color=#88FF44>Venin</color> (<color=#FF6B6B>-{tickVal}</color>/tour, {effect.duration}T)");
                     break;

@@ -160,6 +160,13 @@ public class ArenaGenerator : MonoBehaviour
         var room = Photon.Pun.PhotonNetwork.CurrentRoom;
         string key = ArenaSeedKey;
 
+        // Seed déterministe dérivé du nom de room (FNV-1a) : identique sur tous les clients sans
+        // dépendre de la propagation Photon. Sert à la fois de seed broadcast côté master, et de
+        // fallback côté non-master en cas de timeout — garantit qu'un timeout réseau ne provoque
+        // jamais une arène divergente. Aligné sur le seed CombatRng (CombatInitializer) : si l'un
+        // change, l'autre doit suivre.
+        int deterministicSeed = CombatInitializer.DeterministicHash(room.Name);
+
         // Le master pose le seed une seule fois pour la durée de la room (re-match = nouvelle room).
         // Clé spécifique à la scène : permet à plusieurs ArenaGenerator (Hub puis Ranked1v1) de
         // coexister dans la même room sans s'écraser mutuellement.
@@ -167,14 +174,17 @@ public class ArenaGenerator : MonoBehaviour
             && (room.CustomProperties == null
                 || !room.CustomProperties.ContainsKey(key)))
         {
+            // Si arenaConfig.seed >= 0 (forcé manuellement pour tests reproductibles), on respecte
+            // ce seed config. Sinon, FNV-1a sur le nom de room — idem fallback non-master.
             int seedToBroadcast = arenaConfig.seed >= 0
                 ? arenaConfig.seed
-                : Random.Range(0, int.MaxValue);
+                : deterministicSeed;
             room.SetCustomProperties(new ExitGames.Client.Photon.Hashtable
             {
                 { key, seedToBroadcast }
             });
-            Debug.Log($"[ArenaGenerator] Master broadcast {key} = {seedToBroadcast}");
+            Debug.Log($"[ArenaGenerator] Master broadcast {key} = {seedToBroadcast} " +
+                      $"(source={(arenaConfig.seed >= 0 ? "ArenaConfig" : "DeterministicHash(roomName)")})");
         }
 
         // Tous les clients (master inclus) attendent la propagation locale de la propriété.
@@ -188,7 +198,8 @@ public class ArenaGenerator : MonoBehaviour
                 && room.CustomProperties.TryGetValue(key, out object raw)
                 && raw is int seed)
             {
-                Debug.Log($"[ArenaGenerator] Seed réseau reçu : {key}={seed} (master={Photon.Pun.PhotonNetwork.IsMasterClient}).");
+                Debug.Log($"[ArenaGenerator] Seed final={seed} source=MasterBroadcast " +
+                          $"room={room.Name} master={Photon.Pun.PhotonNetwork.IsMasterClient} key={key}");
                 Generate(seed);
                 yield break;
             }
@@ -196,10 +207,16 @@ public class ArenaGenerator : MonoBehaviour
             yield return null;
         }
 
-        Debug.LogError($"[ArenaGenerator] Timeout {timeoutSeconds}s en attente du seed réseau " +
-                       $"(propriété {key} jamais reçue). Génération avec seed local — " +
-                       "les arènes des deux clients seront probablement désynchronisées.");
-        Generate();
+        // P0-7 : fallback déterministe au lieu d'un Generate() random local.
+        // Le timeout reste un signal anormal (réseau lent, master crashé, race extrême), mais
+        // l'arène ne diverge plus : DeterministicHash(roomName) donne le même seed sur les deux
+        // clients sans dépendre de la CustomProperty.
+        Debug.LogWarning($"[ArenaGenerator] Timeout {timeoutSeconds}s propagation seed Photon — " +
+                         $"fallback déterministe via DeterministicHash(roomName)={deterministicSeed} " +
+                         $"room={room.Name} key={key}. À surveiller : si récurrent, diagnostiquer le réseau.");
+        Debug.Log($"[ArenaGenerator] Seed final={deterministicSeed} source=TimeoutFallback " +
+                  $"room={room.Name} master={Photon.Pun.PhotonNetwork.IsMasterClient} key={key}");
+        Generate(deterministicSeed);
     }
 
     // =========================================================

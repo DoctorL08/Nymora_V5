@@ -201,7 +201,29 @@ public class TacticalCharacter : MonoBehaviour
     // =========================================================
     // EFFETS DE STATUT
     // =========================================================
+    // P0-3 : helper centralisé pour tracer toute mutation de statut.
+    // Permet un diff direct entre les logs A/B en ParrelSync (déterminisme attendu post-P0-1 + ordre RPC Photon).
+    string SlotForLog
+    {
+        get
+        {
+            var b = OracleCombatNetBridge.Instance;
+            int s = b != null ? b.GetCombatSlotForCharacter(this) : -1;
+            return s >= 0 ? s.ToString() : name;
+        }
+    }
+
+    void LogStatusMutation(string action, StatusEffectType type, int value, int duration, string source)
+    {
+        Debug.Log($"[StatusEffect] target=slot{SlotForLog} action={action} type={type} value={value} duration={duration} src={source}");
+    }
+
     public void AddStatusEffect(StatusEffect effect)
+    {
+        AddStatusEffect(effect, "spell");
+    }
+
+    public void AddStatusEffect(StatusEffect effect, string source)
     {
         if (effect.type == StatusEffectType.Bleed ||
             effect.type == StatusEffectType.Venin  ||
@@ -209,6 +231,7 @@ public class TacticalCharacter : MonoBehaviour
         {
             // Stacking réel : chaque application est une instance indépendante
             activeEffects.Add(effect);
+            LogStatusMutation("Apply", effect.type, effect.value, effect.turnsRemaining, source);
             return;
         }
         if (effect.type == StatusEffectType.Shield)
@@ -219,16 +242,25 @@ public class TacticalCharacter : MonoBehaviour
                 existing.value += effect.value;
                 if (effect.turnsRemaining > existing.turnsRemaining)
                     existing.turnsRemaining = effect.turnsRemaining;
+                LogStatusMutation("Stack", existing.type, existing.value, existing.turnsRemaining, source);
                 return;
             }
         }
-        RemoveStatusEffect(effect.type);
+        RemoveStatusEffectInternal(effect.type, "replace");
         activeEffects.Add(effect);
+        LogStatusMutation("Apply", effect.type, effect.value, effect.turnsRemaining, source);
     }
 
     public void RemoveStatusEffect(StatusEffectType type)
     {
-        activeEffects.RemoveAll(e => e.type == type);
+        RemoveStatusEffectInternal(type, "manual");
+    }
+
+    void RemoveStatusEffectInternal(StatusEffectType type, string source)
+    {
+        int removed = activeEffects.RemoveAll(e => e.type == type);
+        if (removed > 0)
+            LogStatusMutation("Remove", type, 0, 0, source);
     }
 
     public bool HasStatusEffect(StatusEffectType type) =>
@@ -245,17 +277,29 @@ public class TacticalCharacter : MonoBehaviour
         return total;
     }
 
-    public void ClearAllDebuffs() =>
-        activeEffects.RemoveAll(e => e.isDebuff);
+    public void ClearAllDebuffs()
+    {
+        int n = activeEffects.RemoveAll(e => e.isDebuff);
+        if (n > 0) LogStatusMutation("Cleanse", StatusEffectType.Silence, 0, 0, $"all-debuffs×{n}");
+    }
 
-    public void RemoveAllBleedEffects() =>
-        activeEffects.RemoveAll(e => e.type == StatusEffectType.Bleed);
+    public void RemoveAllBleedEffects()
+    {
+        int n = activeEffects.RemoveAll(e => e.type == StatusEffectType.Bleed);
+        if (n > 0) LogStatusMutation("Remove", StatusEffectType.Bleed, 0, 0, $"all×{n}");
+    }
 
-    public void RemoveAllVeninEffects() =>
-        activeEffects.RemoveAll(e => e.type == StatusEffectType.Venin);
+    public void RemoveAllVeninEffects()
+    {
+        int n = activeEffects.RemoveAll(e => e.type == StatusEffectType.Venin);
+        if (n > 0) LogStatusMutation("Remove", StatusEffectType.Venin, 0, 0, $"all×{n}");
+    }
 
-    public void RemoveAllBrulureEffects() =>
-        activeEffects.RemoveAll(e => e.type == StatusEffectType.Brulure);
+    public void RemoveAllBrulureEffects()
+    {
+        int n = activeEffects.RemoveAll(e => e.type == StatusEffectType.Brulure);
+        if (n > 0) LogStatusMutation("Remove", StatusEffectType.Brulure, 0, 0, $"all×{n}");
+    }
 
     public int CountBrulureStacks()
     {
@@ -278,10 +322,14 @@ public class TacticalCharacter : MonoBehaviour
     public int ConsumeAllVenin()
     {
         int total = 0;
+        int stacks = 0;
         foreach (var e in activeEffects)
-            if (e.type == StatusEffectType.Venin)
-                total += e.value;
-        RemoveAllVeninEffects();
+            if (e.type == StatusEffectType.Venin) { total += e.value; stacks++; }
+        if (stacks > 0)
+        {
+            activeEffects.RemoveAll(e => e.type == StatusEffectType.Venin);
+            LogStatusMutation("Consume", StatusEffectType.Venin, total, 0, $"virus-fatal×{stacks}");
+        }
         return total;
     }
 
@@ -294,7 +342,7 @@ public class TacticalCharacter : MonoBehaviour
         if (hit == null) return;
         float pct = hit.value > 0 ? hit.value / 100f : 0.20f;
         outgoingDamage = Mathf.RoundToInt(outgoingDamage * (1f - pct));
-        RemoveStatusEffect(StatusEffectType.ReducedAttack);
+        RemoveStatusEffectInternal(StatusEffectType.ReducedAttack, "consume-first-hit");
     }
 
     private void ProcessTurnStartEffects()
@@ -329,13 +377,18 @@ public class TacticalCharacter : MonoBehaviour
                 continue;
 
             effect.Tick();
+            LogStatusMutation("Tick", effect.type, effect.value, effect.turnsRemaining, "turn-start");
             if (effect.IsExpired) toRemove.Add(effect);
         }
 
         if (totalBleedDmg > 0)
             FloatingDamageText.SpawnDamage(totalBleedDmg, transform.position);
 
-        foreach (var e in toRemove) activeEffects.Remove(e);
+        foreach (var e in toRemove)
+        {
+            activeEffects.Remove(e);
+            LogStatusMutation("Expire", e.type, e.value, 0, "turn-start");
+        }
     }
 
     private void ProcessTurnEndEffects()
@@ -350,10 +403,45 @@ public class TacticalCharacter : MonoBehaviour
                 effect.type == StatusEffectType.Silence)
             {
                 effect.Tick();
+                LogStatusMutation("Tick", effect.type, effect.value, effect.turnsRemaining, "turn-end");
                 if (effect.IsExpired) toRemove.Add(effect);
             }
         }
-        foreach (var e in toRemove) activeEffects.Remove(e);
+        foreach (var e in toRemove)
+        {
+            activeEffects.Remove(e);
+            LogStatusMutation("Expire", e.type, e.value, 0, "turn-end");
+        }
+    }
+
+    /// <summary>P0-3 — Checksum déterministe des statuts actifs (type triés par enum value, value, turnsRemaining).
+    /// Utilisé par OracleCombatNetBridge pour comparer l'état des statuts entre clients en fin de tour.</summary>
+    public int GetStatusChecksum()
+    {
+        // Trier dans un ordre déterministe pour ne pas dépendre de l'ordre d'insertion (qui devrait
+        // déjà être identique entre clients via RPC ordered, mais on tri par sécurité).
+        var sorted = new List<StatusEffect>(activeEffects);
+        sorted.Sort(CompareStatusEffectStable);
+        unchecked
+        {
+            int h = 17;
+            foreach (var e in sorted)
+            {
+                h = h * 31 + (int)e.type;
+                h = h * 31 + e.value;
+                h = h * 31 + e.turnsRemaining;
+            }
+            return h;
+        }
+    }
+
+    static int CompareStatusEffectStable(StatusEffect a, StatusEffect b)
+    {
+        int c = ((int)a.type).CompareTo((int)b.type);
+        if (c != 0) return c;
+        c = a.value.CompareTo(b.value);
+        if (c != 0) return c;
+        return a.turnsRemaining.CompareTo(b.turnsRemaining);
     }
 
     // =========================================================
@@ -618,10 +706,12 @@ public class TacticalCharacter : MonoBehaviour
             int absorbed = Mathf.Min(shield, amount);
             amount -= absorbed;
             // Réduire le shield restant
+            int remainingShield = 0;
             foreach (var e in activeEffects)
-                if (e.type == StatusEffectType.Shield) { e.value -= absorbed; break; }
+                if (e.type == StatusEffectType.Shield) { e.value -= absorbed; remainingShield = e.value; break; }
+            LogStatusMutation("Absorb", StatusEffectType.Shield, absorbed, remainingShield, "take-damage");
             if (GetStatusEffectValue(StatusEffectType.Shield) <= 0)
-                RemoveStatusEffect(StatusEffectType.Shield);
+                RemoveStatusEffectInternal(StatusEffectType.Shield, "depleted");
         }
 
         // Renvoi de dégâts (Épine) — toujours un texte flottant dédié, hors batch des sorts
@@ -638,7 +728,7 @@ public class TacticalCharacter : MonoBehaviour
         if (HasStatusEffect(StatusEffectType.LastBreath) && currentHP - amount <= 0)
         {
             currentHP = 1;
-            RemoveStatusEffect(StatusEffectType.LastBreath);
+            RemoveStatusEffectInternal(StatusEffectType.LastBreath, "consume");
             int recover = Mathf.RoundToInt(stats.maxHP * 0.12f);
             if (recover > 0)
                 Heal(recover);

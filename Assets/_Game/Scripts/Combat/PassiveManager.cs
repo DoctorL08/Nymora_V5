@@ -1,7 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
 using System;
-using Random = UnityEngine.Random;
 
 [RequireComponent(typeof(TacticalCharacter))]
 public class PassiveManager : MonoBehaviour
@@ -53,6 +52,57 @@ public class PassiveManager : MonoBehaviour
     public int NecramJauges => _necramJauges;
     public int NecramPalier => _necramJauges >= 7 ? 2 : _necramJauges >= 4 ? 1 : 0;
 
+    // ── P0-2 : helpers centralisés pour traçer toute mutation de jauge ───
+    // Permet un diagnostic rapide en comparant les logs A/B (déterminisme attendu après P0-1).
+    private string ClassTagForLog
+    {
+        get
+        {
+            if (activePassive == null) return "?";
+            switch (activePassive.passiveType)
+            {
+                case PassiveType.PresenceFuneste: return "Ghostra";
+                case PassiveType.VolDAme:         return "Soulrender";
+                case PassiveType.Toxine:          return "Necram";
+                default:                           return activePassive.passiveType.ToString();
+            }
+        }
+    }
+
+    string OwnerSlotForLog
+    {
+        get
+        {
+            var bridge = OracleCombatNetBridge.Instance;
+            int slot = bridge != null ? bridge.GetCombatSlotForCharacter(character) : -1;
+            return slot >= 0 ? slot.ToString() : (character != null ? character.name : "?");
+        }
+    }
+
+    void LogGaugeMutation(int delta, int newValue, int max, int palier, string trigger)
+    {
+        string palierName = palier == 2 ? "ENRAGÉ" : palier == 1 ? "Éveillé" : "Base";
+        Debug.Log($"[PassiveManager] Jauge {ClassTagForLog} slot={OwnerSlotForLog} delta=+{delta} new={newValue}/{max} palier={palierName} trig={trigger}");
+    }
+
+    /// <summary>P0-2 — Checksum déterministe (jauges + paliers) à comparer entre clients en fin de tour.
+    /// Calculé au sens "état actuel" indépendamment du passif actif (les compteurs inactifs valent 0).</summary>
+    public int GetGaugeChecksum()
+    {
+        unchecked
+        {
+            int h = 17;
+            h = h * 31 + _ghostraJauges;
+            h = h * 31 + _soulrenderJauges;
+            h = h * 31 + _soulrenderDamageAccum;
+            h = h * 31 + _necramJauges;
+            h = h * 31 + (_ghostraEnrageUnlocked  ? 1 : 0);
+            h = h * 31 + (_soulrenderEnrageUnlocked ? 1 : 0);
+            h = h * 31 + (_necramEnrageUnlocked   ? 1 : 0);
+            return h;
+        }
+    }
+
     /// <summary>Valeur du tick venin selon le palier Toxine : 22 (Base) / 25 (Éveillé) / 29 (Enragé).</summary>
     public int GetVeninTickValue()
     {
@@ -74,7 +124,7 @@ public class PassiveManager : MonoBehaviour
         if (activePassive?.passiveType != PassiveType.Toxine) return 0;
         if (target == null || target == character) return 0;
         int tickVal = GetVeninTickValue();
-        target.AddStatusEffect(new StatusEffect(StatusEffectType.Venin, tickVal, 3, true));
+        target.AddStatusEffect(new StatusEffect(StatusEffectType.Venin, tickVal, 3, true), "Toxine-auto-mark");
         IncrementNecramJauges(1);
         return tickVal;
     }
@@ -89,14 +139,15 @@ public class PassiveManager : MonoBehaviour
     private void IncrementNecramJauges(int count)
     {
         int jaugesPerMark = NecramPalier >= 1 ? 2 : 1;
+        int prev = _necramJauges;
         _necramJauges = Mathf.Min(7, _necramJauges + count * jaugesPerMark);
+        int delta = _necramJauges - prev;
 
         // Éveillé regen : +1 PV par marque appliquée
         if (NecramPalier >= 1)
             character.Heal(count, suppressFloatingText: true);
 
-        string palierName = NecramPalier == 2 ? "ENRAGÉ" : NecramPalier == 1 ? "Éveillé" : "Base";
-        Debug.Log($"[Necram] +{count * jaugesPerMark} jauge(s) — {_necramJauges}/7 — Palier : {palierName}");
+        LogGaugeMutation(delta, _necramJauges, 7, NecramPalier, "auto-mark/apply");
 
         if (NecramPalier == 2 && !_necramEnrageUnlocked)
         {
@@ -272,7 +323,7 @@ public class PassiveManager : MonoBehaviour
             case PassiveType.Evasif:
             {
                 bool isRanged = attacker != null && !IsAdjacent(attacker);
-                if (isRanged && Random.value < activePassive.procChance)
+                if (isRanged && CombatRng.Value < activePassive.procChance)
                     damage = Mathf.RoundToInt(damage * 0.5f);
                 break;
             }
@@ -291,7 +342,7 @@ public class PassiveManager : MonoBehaviour
         castSpellThisTurn = true;
 
         if (activePassive?.passiveType == PassiveType.MasseCritique)
-            if (Random.value < activePassive.procChance)
+            if (CombatRng.Value < activePassive.procChance)
                 masseCritiqueBonus = true;
 
         if (activePassive?.passiveType == PassiveType.PresenceFuneste)
@@ -306,9 +357,7 @@ public class PassiveManager : MonoBehaviour
             {
                 _ghostraJauges++;
                 int palier = GhostraPalier;
-                string palierName = palier == 2 ? "ENRAGÉ" : palier == 1 ? "Éveillé" : "Base";
-                Debug.Log($"[Ghostra] Coup dorsal ! Jauge : {_ghostraJauges}/8 — Palier : {palierName}" +
-                          (palier == 2 ? " — Saignée débloquée !" : ""));
+                LogGaugeMutation(1, _ghostraJauges, 8, palier, "dorsal");
 
                 if (palier == 2 && !_ghostraEnrageUnlocked)
                 {
@@ -354,8 +403,8 @@ public class PassiveManager : MonoBehaviour
                 {
                     int prev = _soulrenderJauges;
                     _soulrenderJauges = Mathf.Min(6, _soulrenderJauges + gained);
-                    string palierName = SoulrenderPalier == 2 ? "ENRAGÉ" : SoulrenderPalier == 1 ? "Éveillé" : "Base";
-                    Debug.Log($"[Soulrender] +{_soulrenderJauges - prev} jauge(s) — {_soulrenderJauges}/6 — Palier : {palierName}");
+                    int delta = _soulrenderJauges - prev;
+                    LogGaugeMutation(delta, _soulrenderJauges, 6, SoulrenderPalier, "dmg-accum");
                 }
                 _soulrenderPendingDamage = 0;
                 NotifyPalierIfChanged();
@@ -390,7 +439,7 @@ public class PassiveManager : MonoBehaviour
             if (character.CurrentHP <= th)
             {
                 int sh = Mathf.Max(1, Mathf.RoundToInt(character.stats.maxHP * (activePassive.effectValue / 100f)));
-                character.AddStatusEffect(new StatusEffect(StatusEffectType.Shield, sh, 1));
+                character.AddStatusEffect(new StatusEffect(StatusEffectType.Shield, sh, 1), "DernierRempart");
             }
         }
 
@@ -402,7 +451,7 @@ public class PassiveManager : MonoBehaviour
     {
         if (activePassive?.passiveType == PassiveType.Camouflage && !castSpellThisTurn)
         {
-            character.AddStatusEffect(new StatusEffect(StatusEffectType.Invisible, 0, 1));
+            character.AddStatusEffect(new StatusEffect(StatusEffectType.Invisible, 0, 1), "Camouflage");
             character.AddNextTurnBonusPM(1);
             ShiftOneRandomCell();
         }
@@ -447,7 +496,7 @@ public class PassiveManager : MonoBehaviour
         var free = neighbors.FindAll(c => c.IsWalkable && !c.IsOccupied);
         if (free.Count == 0) return;
 
-        Cell dest = free[Random.Range(0, free.Count)];
+        Cell dest = free[CombatRng.Range(0, free.Count)];
         character.CurrentCell.ClearOccupant();
         dest.SetOccupant(character.gameObject);
         character.transform.position = dest.WorldPosition;

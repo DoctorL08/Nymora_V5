@@ -31,6 +31,23 @@ public class OracleCombatNetBridge : MonoBehaviourPunCallbacks
     Player     _trackedInactive;   // adversaire en attente de reconnexion (null si tout va bien)
     float      _nextPollAt;
 
+    // P0-5 / P0-8 — Team ID figée pour la durée du combat. La lecture dynamique de
+    // PhotonNetwork.IsMasterClient ne peut PAS servir à déterminer "quelle équipe je joue" :
+    // si le master se déconnecte en plein combat, Photon élit l'autre client comme nouveau
+    // master, et la valeur bascule. Conséquence : avant fix, GetLocalTeamId() retournait
+    // soudainement 1 au lieu de 2 chez l'ex-non-master → contrôle des persos inversé,
+    // OnPlayerLeftRoom donnait la victoire au mauvais joueur, etc.
+    //
+    // 0 = pas encore figé. Figé une seule fois via FreezeLocalTeamForMatch() au début du
+    // combat (appelé par CombatInitializer après IsArenaReady, donc les 2 joueurs sont en
+    // room et le mapping master→slot 0 est encore valide).
+    //
+    // Le mapping ActorNumber ↔ slot (utilisé dans SenderMayControlSlot et RpcRequestForfeit)
+    // est lui aussi figé via _slot0ActorNumber pour rester cohérent en cas de master switch.
+    int _localTeamId          = 0;
+    int _slot0ActorNumber     = 0;   // ActorNumber du joueur initialement master (slot 0)
+    int _slot1ActorNumber     = 0;   // ActorNumber de l'autre joueur (slot 1)
+
     /// <summary>Vrai si Photon indique une partie multi locale (room + assez de joueurs).</summary>
     public bool ShouldSendCommandsOverNetwork =>
         PhotonNetwork.InRoom &&
@@ -71,31 +88,96 @@ public class OracleCombatNetBridge : MonoBehaviourPunCallbacks
         return -1;
     }
 
-    /// <summary>Équipe contrôlée par cette machine en 1v1 en ligne (1 = hôte, 2 = client).</summary>
-    public int GetLocalTeamId()
+    /// <summary>
+    /// P0-5 / P0-8 — Fige une fois pour toute le mapping local team / slot ↔ ActorNumber pour
+    /// la durée du combat. Appelée par <see cref="CombatInitializer"/> dès que les deux joueurs
+    /// sont en room (post-IsArenaReady). Idempotent : un second appel est ignoré.
+    /// Hors duel réseau : team locale = 1 par convention, ActorNumbers laissés à 0.
+    /// </summary>
+    public void FreezeLocalTeamForMatch()
     {
-        if (!ShouldSendCommandsOverNetwork) return 1;
-        return PhotonNetwork.IsMasterClient ? 1 : 2;
+        if (_localTeamId != 0) return;
+
+        if (!IsNetworkDuelNow())
+        {
+            _localTeamId = 1;
+            return;
+        }
+
+        bool isMaster = PhotonNetwork.IsMasterClient;
+        _localTeamId  = isMaster ? 1 : 2;
+
+        // Capturer ActorNumber master/non-master une fois — sert à SenderMayControlSlot et
+        // RpcRequestForfeit après un éventuel master switch (plus de lecture sender.IsMasterClient).
+        foreach (var p in PhotonNetwork.PlayerList)
+        {
+            if (p == null) continue;
+            if (p.IsMasterClient) _slot0ActorNumber = p.ActorNumber;
+            else                  _slot1ActorNumber = p.ActorNumber;
+        }
+
+        if (logRpc)
+            Debug.Log($"[OracleCombatNet] Team figée : localTeam={_localTeamId} actor={PhotonNetwork.LocalPlayer?.ActorNumber} " +
+                      $"slot0Actor={_slot0ActorNumber} slot1Actor={_slot1ActorNumber} isMasterAtFreeze={isMaster}.");
+    }
+
+    /// <summary>Variante interne de la condition réseau, utilisable même si <see cref="ShouldSendCommandsOverNetwork"/> bascule plus tard.</summary>
+    bool IsNetworkDuelNow() =>
+        PhotonNetwork.InRoom &&
+        PhotonNetwork.CurrentRoom != null &&
+        PhotonNetwork.CurrentRoom.PlayerCount >= minPlayersForNetworkCombat;
+
+    void EnsureLocalTeamIdFrozen()
+    {
+        if (_localTeamId != 0) return;
+        // Lazy fallback : si un appelant arrive avant FreezeLocalTeamForMatch (p. ex. UI pré-combat),
+        // on freeze à la volée. Une fois figé, plus aucune mutation possible.
+        FreezeLocalTeamForMatch();
     }
 
     /// <summary>
-    /// Personnage que THIS client déplace / utilise en combat (hôte = team A, invité = team B).
+    /// Équipe contrôlée par cette machine en 1v1 en ligne (1 = hôte initial, 2 = client initial).
+    /// Stable pour toute la durée du combat — ne change PAS si le master se déconnecte (P0-5/P0-8).
+    /// </summary>
+    public int GetLocalTeamId()
+    {
+        if (!ShouldSendCommandsOverNetwork && _localTeamId == 0) return 1;
+        EnsureLocalTeamIdFrozen();
+        return _localTeamId == 0 ? 1 : _localTeamId;
+    }
+
+    /// <summary>
+    /// Personnage que THIS client déplace / utilise en combat (équipe 1 = <c>CombatInitializer.player</c>,
+    /// équipe 2 = <c>opponent</c>). Stable post-master-switch grâce à <see cref="GetLocalTeamId"/> figé.
     /// Hors ligne 2 joueurs : <c>CombatInitializer.player</c> comme avant.
     /// </summary>
     public TacticalCharacter GetLocalControlledCharacter()
     {
         var ci = CombatInitializer.Instance;
         if (ci == null) return null;
-        if (!ShouldSendCommandsOverNetwork)
+        if (!ShouldSendCommandsOverNetwork && _localTeamId == 0)
             return ci.player;
-        return PhotonNetwork.IsMasterClient ? ci.player : ci.opponent;
+        return GetLocalTeamId() == 1 ? ci.player : ci.opponent;
     }
 
+    /// <summary>
+    /// Vrai si <paramref name="sender"/> a le droit de muter le slot demandé. Utilise les
+    /// ActorNumbers figés au début du combat — un éventuel master switch ne change donc pas
+    /// l'attribution slot 0 / slot 1 (P0-5).
+    /// </summary>
     bool SenderMayControlSlot(int combatSlot, Player sender)
     {
         if (sender == null) return false;
-        if (combatSlot == 0) return sender.IsMasterClient;
-        if (combatSlot == 1) return !sender.IsMasterClient;
+        if (_slot0ActorNumber == 0 || _slot1ActorNumber == 0)
+        {
+            // Pas encore figé (placement ultra précoce). Fallback historique sur IsMasterClient
+            // dynamique : c'est encore correct tant qu'aucun master switch n'a eu lieu.
+            if (combatSlot == 0) return sender.IsMasterClient;
+            if (combatSlot == 1) return !sender.IsMasterClient;
+            return false;
+        }
+        if (combatSlot == 0) return sender.ActorNumber == _slot0ActorNumber;
+        if (combatSlot == 1) return sender.ActorNumber == _slot1ActorNumber;
         return false;
     }
 
@@ -279,6 +361,55 @@ public class OracleCombatNetBridge : MonoBehaviourPunCallbacks
         }
         if (logRpc) Debug.Log($"[OracleCombatNet] ApplyEndTurn slot={combatSlot}");
         TurnManager.Instance.EndTurn();
+
+        // P0-2 / P0-3 — Filet de sécurité : le master broadcast un checksum (jauges passifs + statuts actifs)
+        // pour que chaque client détecte une divergence. Pas de re-sync auto (logging only) :
+        // on veut surfacer le bug sans masquer la cause racine.
+        if (PhotonNetwork.IsMasterClient)
+            BroadcastCombatStateChecksum();
+    }
+
+    void BroadcastCombatStateChecksum()
+    {
+        int gauge0  = ComputeGaugeChecksumFor(0);
+        int gauge1  = ComputeGaugeChecksumFor(1);
+        int status0 = ComputeStatusChecksumFor(0);
+        int status1 = ComputeStatusChecksumFor(1);
+        _pv.RPC(nameof(RpcVerifyCombatState), RpcTarget.Others, gauge0, gauge1, status0, status1);
+    }
+
+    int ComputeGaugeChecksumFor(int slot)
+    {
+        var ch = GetCharacterForCombatSlot(slot);
+        if (ch == null) return 0;
+        var pm = ch.GetComponent<PassiveManager>();
+        return pm != null ? pm.GetGaugeChecksum() : 0;
+    }
+
+    int ComputeStatusChecksumFor(int slot)
+    {
+        var ch = GetCharacterForCombatSlot(slot);
+        return ch != null ? ch.GetStatusChecksum() : 0;
+    }
+
+    [PunRPC]
+    void RpcVerifyCombatState(int gauge0Master, int gauge1Master, int status0Master, int status1Master, PhotonMessageInfo info)
+    {
+        if (info.Sender != null && !info.Sender.IsMasterClient) return; // n'accepter que du master
+
+        int gauge0Local  = ComputeGaugeChecksumFor(0);
+        int gauge1Local  = ComputeGaugeChecksumFor(1);
+        int status0Local = ComputeStatusChecksumFor(0);
+        int status1Local = ComputeStatusChecksumFor(1);
+
+        if (gauge0Local != gauge0Master)
+            Debug.LogError($"[PassiveManager] DESYNC jauge passif - slot=0 local={gauge0Local} master={gauge0Master}");
+        if (gauge1Local != gauge1Master)
+            Debug.LogError($"[PassiveManager] DESYNC jauge passif - slot=1 local={gauge1Local} master={gauge1Master}");
+        if (status0Local != status0Master)
+            Debug.LogError($"[StatusEffect] DESYNC statuts - slot=0 local={status0Local} master={status0Master}");
+        if (status1Local != status1Master)
+            Debug.LogError($"[StatusEffect] DESYNC statuts - slot=1 local={status1Local} master={status1Master}");
     }
 
     // =========================================================
@@ -360,7 +491,12 @@ public class OracleCombatNetBridge : MonoBehaviourPunCallbacks
     {
         base.OnMasterClientSwitched(newMasterClient);
         if (newMasterClient == null) return;
-        if (logRpc) Debug.Log($"[OracleCombatNet] OnMasterClientSwitched : nouveau master = {newMasterClient.NickName} (#{newMasterClient.ActorNumber}).");
+        if (logRpc)
+            Debug.Log($"[OracleCombatNet] OnMasterClientSwitched : nouveau master = {newMasterClient.NickName} (#{newMasterClient.ActorNumber}). " +
+                      $"Team locale figée préservée = {_localTeamId} (slot0Actor={_slot0ActorNumber} slot1Actor={_slot1ActorNumber}).");
+        // P0-5 / P0-8 — La team ID locale est figée au début du combat (FreezeLocalTeamForMatch)
+        // et NE doit PAS être recalculée ici, sinon l'ex-non-master se croirait soudain équipe 1.
+        //
         // Aucun rôle master-only n'est stocké côté combat (cf. audit Phase 1.3) :
         //   • les validations RpcMasterValidate* lisent IsMasterClient en temps réel,
         //   • le timer du tour de TurnManager tourne côté chaque client local,
@@ -387,8 +523,13 @@ public class OracleCombatNetBridge : MonoBehaviourPunCallbacks
     {
         if (!PhotonNetwork.IsMasterClient) return;
         if (info.Sender == null) return;
-        // Le seul forfait recevable d'un non-master est SON propre abandon → vainqueur = équipe adverse.
-        int loserSlot = info.Sender.IsMasterClient ? 0 : 1;
+        // P0-5 — déterminer le slot du forfaitaire via les ActorNumbers figés en début de combat,
+        // pas via IsMasterClient (qui peut avoir basculé entre-temps). Le seul forfait recevable
+        // d'un autre joueur est SON propre abandon → vainqueur = équipe adverse.
+        int loserSlot;
+        if (_slot0ActorNumber != 0 && info.Sender.ActorNumber == _slot0ActorNumber)      loserSlot = 0;
+        else if (_slot1ActorNumber != 0 && info.Sender.ActorNumber == _slot1ActorNumber) loserSlot = 1;
+        else                                                                              loserSlot = info.Sender.IsMasterClient ? 0 : 1; // fallback pré-freeze
         int actualWinnerTeam = loserSlot == 0 ? 2 : 1;
         if (winnerTeamId != actualWinnerTeam)
         {

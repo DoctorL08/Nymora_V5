@@ -18,7 +18,7 @@ public class OracleNetworkHub : MonoBehaviourPunCallbacks
     public bool autoConnectOnStart = true;
     [Tooltip("Sépare les joueurs par version (obligatoire si tu changes le protocole réseau).")]
     public string gameVersion = "oracle-dev-1";
-    [Tooltip("Active la synchro de scène Photon (LoadLevel côté master répliqué). À utiliser quand le flux menu → combat sera prêt.")]
+    [Tooltip("Legacy : valeur initiale de PhotonNetwork.AutomaticallySyncScene. Ignorée à partir du fix P0-6 — la sync est désormais activée en permanence dans OnConnectedToMaster pour éliminer la race au matchmaking.")]
     public bool automaticallySyncScene = false;
 
     [Header("Room (MVP 1v1)")]
@@ -47,6 +47,8 @@ public class OracleNetworkHub : MonoBehaviourPunCallbacks
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
         DontDestroyOnLoad(gameObject);
+        // P0-6 : la valeur définitive est posée dans OnConnectedToMaster (true permanent).
+        // On laisse l'init Awake suivre l'inspector pour ne pas déranger un mode offline éventuel.
         PhotonNetwork.AutomaticallySyncScene = automaticallySyncScene;
     }
 
@@ -120,6 +122,17 @@ public class OracleNetworkHub : MonoBehaviourPunCallbacks
     public override void OnConnectedToMaster()
     {
         if (logPhotonCallbacks) Debug.Log("[OracleNet] OnConnectedToMaster");
+
+        // P0-6 — éliminer la race au matchmaking : `AutomaticallySyncScene` est une propriété
+        // locale par client. Si un seul client l'a à true au moment où le master appelle
+        // LoadLevel, les autres ne suivent pas. On l'active en permanence dès la connexion
+        // pour garantir que tout LoadLevel master est répliqué chez tous les clients connectés.
+        if (!PhotonNetwork.AutomaticallySyncScene)
+        {
+            PhotonNetwork.AutomaticallySyncScene = true;
+            Debug.Log("[OracleNet] AutomaticallySyncScene activé en permanence (P0-6).");
+        }
+
         IsReadyForRoom = true;
         OnReadyForRoom?.Invoke();
         EmitStatus("Connecté — prêt pour une room.");
@@ -148,6 +161,9 @@ public class OracleNetworkHub : MonoBehaviourPunCallbacks
             Debug.Log($"[OracleNet] OnJoinedRoom {PhotonNetwork.CurrentRoom.Name} master={PhotonNetwork.IsMasterClient}");
         EmitStatus($"Dans la room — MasterClient={(PhotonNetwork.IsMasterClient ? "toi" : "autre joueur")}");
 
+        // Site legacy (Boot_Network). Le guard sur le champ d'inspector `automaticallySyncScene`
+        // reste actif comme opt-in : il faut explicitement le cocher dans l'inspector pour activer
+        // ce LoadLevel automatique. Le matchmaking V1 passe par HubMatchmaker.TryStartCombat.
         if (!string.IsNullOrEmpty(combatSceneName) && PhotonNetwork.IsMasterClient && automaticallySyncScene)
             PhotonNetwork.LoadLevel(combatSceneName);
     }

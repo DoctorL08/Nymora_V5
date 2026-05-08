@@ -53,9 +53,9 @@ public class HubMatchmaker : MonoBehaviourPunCallbacks
         if (IsSearching) return;
         IsSearching = true;
 
-        // DOIT être activé sur tous les clients AVANT d'entrer dans la room de combat.
-        // Si seulement le MasterClient l'a à true, lui seul chargera la scène.
-        PhotonNetwork.AutomaticallySyncScene = true;
+        // P0-6 : `AutomaticallySyncScene` est désormais activé en permanence dans
+        // OracleNetworkHub.OnConnectedToMaster — ne plus le toggler ici (sinon on recrée
+        // une fenêtre de race où le master peut LoadLevel avant que le non-master n'ait set true).
 
         OnSearchStarted?.Invoke();
         OnPlayerCountUpdated?.Invoke(0, maxPlayersFor1v1);
@@ -79,7 +79,9 @@ public class HubMatchmaker : MonoBehaviourPunCallbacks
     {
         if (!IsSearching) return;
         IsSearching = false;
-        PhotonNetwork.AutomaticallySyncScene = false; // remettre à false pour le Hub
+        // P0-6 : on ne désactive plus AutomaticallySyncScene au cancel — il reste à true en permanence
+        // (cf. OracleNetworkHub.OnConnectedToMaster). Le hub n'appelle jamais PhotonNetwork.LoadLevel,
+        // donc aucun side-effect.
         OnSearchCancelled?.Invoke();
 
         Debug.Log("[HubMatchmaker] Recherche annulée.");

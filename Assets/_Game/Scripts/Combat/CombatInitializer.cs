@@ -293,7 +293,9 @@ public class CombatInitializer : MonoBehaviour
     }
 
     // Hash FNV-1a : déterministe, indépendant de la plateforme (contrairement à string.GetHashCode).
-    static int DeterministicHash(string s)
+    // Internal pour permettre à ArenaGenerator de dériver son seed de la même fonction (cohérence
+    // CombatRng <-> arène : si l'un diverge, l'autre est inutile).
+    internal static int DeterministicHash(string s)
     {
         unchecked
         {
@@ -418,8 +420,23 @@ public class CombatInitializer : MonoBehaviour
         if (arenaGenerator != null)
             yield return new WaitUntil(() => arenaGenerator.IsArenaReady);
 
+        // P0-5 / P0-8 — Fige la team ID locale et le mapping ActorNumber↔slot AVANT le placement.
+        // À ce stade, les 2 joueurs sont en room (sinon le seed n'aurait pas été reçu) et le
+        // master initial est encore en place. Toute déconnexion ultérieure préservera la team
+        // locale, évitant l'inversion d'équipes au master switch.
+        if (OracleCombatNetBridge.Instance != null)
+            OracleCombatNetBridge.Instance.FreezeLocalTeamForMatch();
+
         spawnCellsTeam1 = arenaGenerator != null ? arenaGenerator.GetSpawnCells(1) : new List<Cell>();
         spawnCellsTeam2 = arenaGenerator != null ? arenaGenerator.GetSpawnCells(2) : new List<Cell>();
+
+        // RNG combat déterministe : seed identique entre clients en duel réseau (FNV-1a sur le nom
+        // de room, idem ArenaGenerator), seed local pour Training. Doit être posé AVANT toute
+        // décision stochastique gameplay (placement IA Training, tirages, procs, shifts, bans).
+        int combatSeed = IsNetworkDuel && PhotonNetwork.InRoom
+            ? DeterministicHash(PhotonNetwork.CurrentRoom.Name)
+            : unchecked((int)DateTime.UtcNow.Ticks);
+        CombatRng.InitForMatch(combatSeed);
 
         // ── Phase 2 : Placement ──────────────────────────────
         yield return StartCoroutine(RunPlacement());
@@ -511,7 +528,12 @@ public class CombatInitializer : MonoBehaviour
             netPlacement1Done = false;
             SyncNetPlacementFlagsFromPawns();
 
-            if (PhotonNetwork.IsMasterClient)
+            // P0-5 — utiliser la team locale figée plutôt que IsMasterClient en direct,
+            // pour rester cohérent même si un master switch survient pendant le placement.
+            int localTeam = OracleCombatNetBridge.Instance != null
+                ? OracleCombatNetBridge.Instance.GetLocalTeamId()
+                : (PhotonNetwork.IsMasterClient ? 1 : 2);
+            if (localTeam == 1)
             {
                 GridManager.Instance.HighlightCells(spawnCellsTeam1, HighlightType.Move);
                 Debug.Log("[CombatInitializer] En ligne — hôte : place l’équipe A sur les cases bleues.");
@@ -538,7 +560,7 @@ public class CombatInitializer : MonoBehaviour
 
         if (autoPlaceOpponent && spawnCellsTeam2.Count > 0)
         {
-            Cell opponentCell = spawnCellsTeam2[UnityEngine.Random.Range(0, spawnCellsTeam2.Count)];
+            Cell opponentCell = spawnCellsTeam2[CombatRng.Range(0, spawnCellsTeam2.Count)];
             PlaceCharacter(opponent, opponentCell, teamId: 2);
             Debug.Log($"[CombatInitializer] Adversaire placé en {opponentCell.GridX},{opponentCell.GridY}");
         }
@@ -611,7 +633,8 @@ public class CombatInitializer : MonoBehaviour
 
         if (IsNetworkDuel && OracleCombatNetBridge.Instance != null)
         {
-            int slot = PhotonNetwork.IsMasterClient ? 0 : 1;
+            // P0-5 — slot dérivé de la team locale figée, pas de IsMasterClient en direct.
+            int slot = OracleCombatNetBridge.Instance.GetLocalTeamId() == 1 ? 0 : 1;
             var allowed = slot == 0 ? spawnCellsTeam1 : spawnCellsTeam2;
             if (!allowed.Contains(clickedCell) || clickedCell.IsOccupied) return;
             if ((slot == 0 && netPlacement0Done) || (slot == 1 && netPlacement1Done)) return;
@@ -685,6 +708,9 @@ public class CombatInitializer : MonoBehaviour
 
         SetPassiveSelectionCombatUiVisible(true);
 
+        // Phase 6 — reset du tracker de stats combat (meilleur tour pour PostMatchScreen)
+        CombatStatsTracker.Reset();
+
         // Enregistrer les personnages dans le TurnManager
         TurnManager.Instance.RegisterCharacter(player,   teamId: 1);
         TurnManager.Instance.RegisterCharacter(opponent, teamId: 2);
@@ -724,19 +750,81 @@ public class CombatInitializer : MonoBehaviour
 
         int localTeam = IsNetworkDuel ? OracleCombatNetBridge.Instance.GetLocalTeamId() : 1;
         bool playerWon = (winnerTeamId == localTeam);
-        Debug.Log($"[CombatInitializer] Combat terminé — {(winnerTeamId == -1 ? "Égalité" : $"Équipe {winnerTeamId} gagne")}");
+        bool isDraw = (winnerTeamId == -1);
+        Debug.Log($"[CombatInitializer] Combat terminé — {(isDraw ? "Égalité" : $"Équipe {winnerTeamId} gagne")}");
 
-        if (victoryPanel != null) victoryPanel.SetActive(playerWon);
-        if (defeatPanel  != null) defeatPanel.SetActive(!playerWon && winnerTeamId != -1);
+        // Phase 6 — capturer les valeurs AVANT les rewards pour les afficher (avant→après) dans PostMatchScreen
+        int mmrBefore = MMRManager.Instance != null ? MMRManager.Instance.GetMMR() : 0;
+        MMRRank rankBefore = MMRManager.Instance != null ? MMRManager.Instance.GetRank() : default;
+        var localClass = HubManager.Instance?.SelectedClass;
+        NymoraClassId classId = localClass != null ? localClass.classId : NymoraClassId.Soulrender;
+        int totalXPBefore = ClassProgressionManager.Instance != null
+            ? ClassProgressionManager.Instance.GetTotalXP(classId) : 0;
+        int nymosBefore = NymoManager.Instance != null ? NymoManager.Instance.GetNymos() : 0;
+
+        // Anciens panneaux Victoire/Défaite et bouton Retour Hub : remplacés par PostMatchScreen.
+        // (Les références publiques victoryPanel/defeatPanel sont conservées pour compatibilité scènes existantes
+        //  mais ne sont plus activées ici — PostMatchScreen joue ce rôle.)
 
         AwardRankedXP(playerWon);
         AwardRankedMMR(playerWon);
         RecordRankedStats(playerWon);
         AwardRankedNymos(playerWon);
 
-        // Bouton "Retour au Hub" — affiché seulement si HubManager est présent (joueur venu du hub)
-        if (HubManager.Instance != null)
-            ShowReturnToHubButton();
+        // Phase 6 — affichage de l'écran post-combat (overlay plein écran).
+        ShowPostMatchScreen(playerWon, isDraw, mmrBefore, rankBefore, totalXPBefore, nymosBefore, classId, localClass);
+
+        // Libère le hook tracker (Reset() le ré-attachera au prochain combat).
+        CombatStatsTracker.Unhook();
+    }
+
+    /// <summary>Phase 6 — construit MatchResultData et déclenche PostMatchScreen.Show.</summary>
+    void ShowPostMatchScreen(bool playerWon, bool isDraw, int mmrBefore, MMRRank rankBefore,
+                             int totalXPBefore, int nymosBefore, NymoraClassId classId, ClassData localClass)
+    {
+        int mmrAfter = MMRManager.Instance != null ? MMRManager.Instance.GetMMR() : mmrBefore;
+        MMRRank rankAfter = MMRManager.Instance != null ? MMRManager.Instance.GetRank() : rankBefore;
+
+        int totalXPAfter = ClassProgressionManager.Instance != null
+            ? ClassProgressionManager.Instance.GetTotalXP(classId) : totalXPBefore;
+        int xpGained = totalXPAfter - totalXPBefore;
+        int currentLevel = ClassProgressionManager.Instance != null
+            ? ClassProgressionManager.Instance.GetLevel(classId) : 1;
+        int xpInCurrentLevel = ClassProgressionManager.Instance != null
+            ? ClassProgressionManager.Instance.GetXPInCurrentLevel(classId) : 0;
+        int xpToNext = ClassProgressionManager.Instance != null
+            ? ClassProgressionManager.Instance.GetXPToNextLevel(classId) : 0;
+        int levelBefore = ClassProgression.GetLevelFromTotalXP(totalXPBefore);
+        bool leveledUp = currentLevel > levelBefore;
+
+        int nymosAfter = NymoManager.Instance != null ? NymoManager.Instance.GetNymos() : nymosBefore;
+        int nymosGained = nymosAfter - nymosBefore;
+
+        var data = new MatchResultData
+        {
+            isVictory     = playerWon,
+            isDraw        = isDraw,
+            isForfeit     = _combatEndedByForfeit,
+            isNetworkDuel = IsNetworkDuel,
+            sceneName     = SceneManager.GetActiveScene().name,
+            mmrBefore     = mmrBefore,
+            mmrAfter      = mmrAfter,
+            rankBefore    = rankBefore,
+            rankAfter     = rankAfter,
+            xpGained      = xpGained,
+            currentLevel  = currentLevel,
+            xpInCurrentLevel = xpInCurrentLevel,
+            xpToNextLevel = xpToNext,
+            leveledUp     = leveledUp,
+            classId       = classId,
+            className     = localClass != null ? localClass.displayName : classId.ToString(),
+            totalRounds   = TurnManager.Instance != null ? TurnManager.Instance.RoundNumber : 0,
+            bestRound     = CombatStatsTracker.BestRound,
+            bestRoundDamage = CombatStatsTracker.BestRoundDamage,
+            nymosGained   = nymosGained
+        };
+
+        PostMatchScreen.Show(data);
     }
 
     /// <summary>
