@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Photon.Pun;
 
 /// <summary>
 /// Gestionnaire persistant du hub — point central pour les transitions de scène.
@@ -45,18 +46,41 @@ public class HubManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Diffuse la classe locale via Photon CustomProperties pour que les avatars distants
-    /// (Hub) et CombatInitializer (Ranked1v1) puissent la résoudre.
+    /// Wrapper de compatibilité — appelle PushAccountStatsToPhoton.
+    /// Conservé pour ne pas casser les call-sites existants (HubNetworkSpawner, etc.).
     /// </summary>
     public static void PushSelectedClassToPhoton()
     {
-        if (Instance?._selectedClass == null) return;
-        if (!Photon.Pun.PhotonNetwork.InRoom) return;
+        PushAccountStatsToPhoton();
+    }
+
+    /// <summary>
+    /// Diffuse les stats complètes du compte local via Photon CustomProperties :
+    /// classId (si classe sélectionnée), mmr, wins, totalGames, clanTag, clanName, clanLevel.
+    /// No-op si le joueur n'est pas dans une room.
+    /// </summary>
+    public static void PushAccountStatsToPhoton()
+    {
+        if (!PhotonNetwork.InRoom) return;
+
+        var account = AccountManager.Instance?.CurrentAccount;
+        var clan    = ClanManager.Instance?.GetClan();
+
         var props = new ExitGames.Client.Photon.Hashtable
         {
-            { "classId", (int)Instance._selectedClass.classId }
+            { "mmr",        account != null ? account.mmr        : 1000 },
+            { "wins",       account != null ? account.wins       : 0    },
+            { "totalGames", account != null ? account.totalGames : 0    },
+            { "clanTag",    clan != null ? clan.tag   : ""              },
+            { "clanName",   clan != null ? clan.name  : ""              },
+            { "clanLevel",  clan != null ? clan.Level : 0               }
         };
-        Photon.Pun.PhotonNetwork.LocalPlayer.SetCustomProperties(props);
+
+        // classId seulement si une classe est sélectionnée
+        if (Instance?._selectedClass != null)
+            props["classId"] = (int)Instance._selectedClass.classId;
+
+        PhotonNetwork.LocalPlayer.SetCustomProperties(props);
     }
 
     void Awake()
@@ -65,13 +89,20 @@ public class HubManager : MonoBehaviour
         Instance = this;
         DontDestroyOnLoad(gameObject);
 
+        // Abonnements : re-push les stats dès que MMR ou clan changent
+        MMRManager.OnMMRChanged  += OnMMRChangedHandler;
+        ClanManager.OnClanChanged += OnClanChangedHandler;
+
         // Sélectionner Ghostra par défaut si aucune classe n'a encore été choisie.
-        // On passe par le setter pour déclencher OnClassChanged et PushSelectedClassToPhoton
-        // (PushSelectedClassToPhoton ne fait rien si on n'est pas encore en room, ce qui est
+        // On passe par le setter pour déclencher OnClassChanged et PushAccountStatsToPhoton
+        // (PushAccountStatsToPhoton ne fait rien si on n'est pas encore en room, ce qui est
         //  normal ici — HubNetworkSpawner.OnJoinedRoom s'en chargera au bon moment).
         if (_selectedClass == null)
             SelectedClass = LoadClassById(NymoraClassId.Ghostra);
     }
+
+    void OnMMRChangedHandler(int mmr, int delta)   => PushAccountStatsToPhoton();
+    void OnClanChangedHandler(ClanData clan)        => PushAccountStatsToPhoton();
 
     /// <summary>Charge un ClassData depuis le ClassRegistry par son identifiant de classe.</summary>
     public static ClassData LoadClassById(NymoraClassId id)
@@ -85,6 +116,8 @@ public class HubManager : MonoBehaviour
 
     void OnDestroy()
     {
+        MMRManager.OnMMRChanged   -= OnMMRChangedHandler;
+        ClanManager.OnClanChanged -= OnClanChangedHandler;
         if (Instance == this) Instance = null;
     }
 

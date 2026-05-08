@@ -35,8 +35,17 @@ public class HubChatBubble : MonoBehaviour
 
     void Start()
     {
-        _cam    = Camera.main;
-        _canvas = FindObjectOfType<Canvas>();
+        EnsureBuilt();
+    }
+
+    /// <summary>Construit la bulle si pas encore fait — appelé par Start ET par ShowMessage
+    /// pour gérer le cas où le composant est ajouté dynamiquement (ex: HubChatBubbleBridge
+    /// sur un HubPlayerAvatar distant) et reçoit un ShowMessage AVANT que Start ait tourné.</summary>
+    void EnsureBuilt()
+    {
+        if (_root != null) return;
+        if (_cam == null)    _cam    = Camera.main;
+        if (_canvas == null) _canvas = FindObjectOfType<Canvas>();
         if (_canvas != null) CreateBubble();
     }
 
@@ -91,7 +100,10 @@ public class HubChatBubble : MonoBehaviour
     /// <summary>Affiche la bulle blanche avec le message au-dessus du personnage.</summary>
     public void ShowMessage(string text)
     {
+        EnsureBuilt();
         if (_root == null) return;
+
+        _root.SetAsLastSibling(); // assure que la bulle reste au-dessus des autres UI du Canvas
 
         _tmp.text     = text;
         _bgImg.color  = BG_WHITE;

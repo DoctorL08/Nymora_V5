@@ -78,6 +78,11 @@ public class HubPlayerAvatar : MonoBehaviourPunCallbacks
             }
 
             BuildNameLabel();
+
+            // Phase 5.7 — bulle de chat Global au-dessus de l'avatar distant
+            // (rapprochée du joueur car HubChatBubble se positionne via worldOffset).
+            if (GetComponent<HubChatBubble>() == null)
+                gameObject.AddComponent<HubChatBubble>();
         }
 
         // Charger la classe embarquée dans l'instantiationData (tous avatars, IsMine et !IsMine)
@@ -89,11 +94,32 @@ public class HubPlayerAvatar : MonoBehaviourPunCallbacks
 
     void Update()
     {
-        if (!photonView.IsMine) return;
+        if (photonView.IsMine)
+        {
+            // Suivre le LocalPlayer → PhotonTransformView broadcast automatiquement cette position
+            if (_localPlayer != null)
+                transform.position = _localPlayer.position;
+            return;
+        }
 
-        // Suivre le LocalPlayer → PhotonTransformView broadcast automatiquement cette position
-        if (_localPlayer != null)
-            transform.position = _localPlayer.position;
+        // Phase 5.8 — détection de clic sur l'avatar distant (rayon écran 48px) → PlayerContextMenu.
+        // Pas de Collider/EventSystem ici car les avatars sont en world space sans UI.
+        if (Input.GetMouseButtonDown(0) && _cam != null)
+        {
+            Vector3 sp = _cam.WorldToScreenPoint(transform.position);
+            if (sp.z > 0f &&
+                Vector2.Distance(Input.mousePosition, new Vector2(sp.x, sp.y)) <= 48f)
+            {
+                string username = photonView.Owner?.NickName;
+                if (!string.IsNullOrEmpty(username))
+                {
+                    PlayerContextMenu.Open(username);
+                    // Marquer le clic comme consommé pour que HubCharacterController
+                    // n'enchaîne pas un déplacement vers la case de l'avatar cliqué.
+                    HubInputState.MarkClickConsumedThisFrame();
+                }
+            }
+        }
     }
 
     void LateUpdate()

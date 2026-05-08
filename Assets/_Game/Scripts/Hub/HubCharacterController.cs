@@ -142,6 +142,9 @@ public class HubCharacterController : MonoBehaviour
 
         // Ignorer si le curseur est sur un élément UI (HUD, chat, boutons…)
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+        // Phase 5.8 : ignorer si un autre système (ex : clic sur HubPlayerAvatar distant
+        // qui ouvre PlayerContextMenu) a déjà consommé ce clic.
+        if (HubInputState.WasClickConsumedThisFrame()) return;
         if (cell == null || !cell.IsWalkable) return;
         // Ne pas re-déplacer vers la case déjà occupée par le joueur lui-même
         if (cell.IsOccupied && cell != _character.CurrentCell) return;

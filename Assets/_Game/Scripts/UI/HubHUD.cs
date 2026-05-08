@@ -39,16 +39,12 @@ public class HubHUD : MonoBehaviour
     static readonly Color CatTac  = new Color(0.25f, 0.45f, 0.75f, 1f);
     static readonly Color CatSur  = new Color(0.25f, 0.65f, 0.30f, 1f);
 
-    // ── Paramètres chat ─────────────────────────────────────────────────
-    [Header("Chat")]
-    public float chatWidth  = 320f;
-    public float chatHeight = 210f;
-    public int   maxMessages = 60;
-
-    RectTransform  _chatContent;
-    ScrollRect     _chatScroll;
-    TMP_InputField _chatInput;
-    readonly List<GameObject> _chatMessages = new();
+    // ── Chat (Phase 5.7) ────────────────────────────────────────────────
+    // Le panneau chat du Hub a été retiré : il vivait ici via BuildChatPanel
+    // et est désormais remplacé par ChatUI (Floating, auto-instancié par
+    // HubChatBootstrap). AppendChat est conservé en thin-wrapper pour ne
+    // pas casser les ~13 callsites qui l'utilisent comme bus de notifications
+    // — les messages partent maintenant vers le canal Système de ChatUI.
 
     // ── Modal arène ─────────────────────────────────────────────────────
     GameObject      _arenaModal;
@@ -194,7 +190,6 @@ public class HubHUD : MonoBehaviour
             return;
         }
 
-        BuildChatPanel(canvas);
         BuildNavBar(canvas);
         BuildArenaModal(canvas);
         BuildDeckModal(canvas);
@@ -204,165 +199,21 @@ public class HubHUD : MonoBehaviour
     }
 
     // ════════════════════════════════════════════════════════════════════
-    // CHAT PANEL  — bas gauche
+    // NOTIFICATIONS HUB → canal Système du nouveau ChatUI (Phase 5.7)
     // ════════════════════════════════════════════════════════════════════
-
-    void BuildChatPanel(Canvas canvas)
-    {
-        const float INPUT_H  = 28f;
-        const float SEND_W   = 58f;
-        const float PAD      = 4f;
-        const float OFFSET_X = 12f;
-        const float OFFSET_Y = 60f;   // au-dessus de la barre de navigation
-
-        var root   = MakeChild(canvas.gameObject, "HubChatPanel");
-        var rootRt = RT(root);
-        rootRt.anchorMin = rootRt.anchorMax = Vector2.zero;
-        rootRt.pivot     = Vector2.zero;
-        rootRt.sizeDelta = new Vector2(chatWidth, chatHeight);
-        rootRt.anchoredPosition = new Vector2(OFFSET_X, OFFSET_Y);
-        root.AddComponent<Image>().color = BgDark;
-
-        // ── Zone scrollable ──
-        var scrollGo = MakeChild(root, "Scroll");
-        var scrollRt = RT(scrollGo);
-        scrollRt.anchorMin = Vector2.zero;
-        scrollRt.anchorMax = Vector2.one;
-        scrollRt.offsetMin = new Vector2(0f, INPUT_H);
-        scrollRt.offsetMax = Vector2.zero;
-
-        _chatScroll = scrollGo.AddComponent<ScrollRect>();
-        _chatScroll.horizontal        = false;
-        _chatScroll.vertical          = true;
-        _chatScroll.movementType      = ScrollRect.MovementType.Clamped;
-        _chatScroll.scrollSensitivity = 20f;
-        _chatScroll.verticalScrollbar = null;
-
-        var vpGo = MakeChild(scrollGo, "Viewport");
-        Stretch(RT(vpGo));
-        vpGo.AddComponent<RectMask2D>();
-        _chatScroll.viewport = RT(vpGo);
-
-        var contentGo = MakeChild(vpGo, "Content");
-        _chatContent = RT(contentGo);
-        _chatContent.anchorMin        = new Vector2(0f, 1f);
-        _chatContent.anchorMax        = new Vector2(1f, 1f);
-        _chatContent.pivot            = new Vector2(0.5f, 1f);
-        _chatContent.sizeDelta        = Vector2.zero;
-        _chatContent.anchoredPosition = Vector2.zero;
-
-        var vlg = contentGo.AddComponent<VerticalLayoutGroup>();
-        vlg.childControlWidth      = true;
-        vlg.childControlHeight     = true;
-        vlg.childForceExpandWidth  = true;
-        vlg.childForceExpandHeight = false;
-        vlg.spacing = 2f;
-        vlg.padding = new RectOffset(6, 6, 4, 4);
-        contentGo.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-        _chatScroll.content = _chatContent;
-
-        // ── Ligne d'input ──
-        var rowGo = MakeChild(root, "InputRow");
-        var rowRt = RT(rowGo);
-        rowRt.anchorMin = Vector2.zero;
-        rowRt.anchorMax = new Vector2(1f, 0f);
-        rowRt.pivot     = Vector2.zero;
-        rowRt.sizeDelta = new Vector2(0f, INPUT_H);
-        rowRt.anchoredPosition = Vector2.zero;
-        rowGo.AddComponent<Image>().color = new Color(0.08f, 0.08f, 0.12f, 1f);
-
-        var ifGo = MakeChild(rowGo, "Field");
-        var ifRt = RT(ifGo);
-        ifRt.anchorMin = Vector2.zero; ifRt.anchorMax = Vector2.one;
-        ifRt.offsetMin = new Vector2(PAD, 3f);
-        ifRt.offsetMax = new Vector2(-(SEND_W + PAD + 2f), -3f);
-        ifGo.AddComponent<Image>().color = BgField;
-
-        _chatInput = ifGo.AddComponent<TMP_InputField>();
-        _chatInput.lineType = TMP_InputField.LineType.SingleLine;
-
-        var taGo = MakeChild(ifGo, "TextArea");
-        var taRt = RT(taGo);
-        taRt.anchorMin = Vector2.zero; taRt.anchorMax = Vector2.one;
-        taRt.offsetMin = new Vector2(5f, 1f); taRt.offsetMax = new Vector2(-5f, -1f);
-        taGo.AddComponent<RectMask2D>();
-        _chatInput.textViewport = taRt;
-
-        var phTmp = MakeLabel(MakeChild(taGo, "Placeholder"), "Envoyer un message…", 10f, TextDim);
-        phTmp.fontStyle          = FontStyles.Italic;
-        phTmp.enableWordWrapping = false;
-        phTmp.raycastTarget      = false;
-
-        var txtTmp = MakeLabel(MakeChild(taGo, "Text"), string.Empty, 10f, TextWhite);
-        txtTmp.enableWordWrapping = false;
-        txtTmp.raycastTarget      = false;
-
-        _chatInput.textComponent = txtTmp;
-        _chatInput.placeholder   = phTmp;
-        _chatInput.onSubmit.AddListener(SubmitChat);
-
-        var sendGo  = MakeChild(rowGo, "Send");
-        var sendRt  = RT(sendGo);
-        sendRt.anchorMin = new Vector2(1f, 0f); sendRt.anchorMax = new Vector2(1f, 1f);
-        sendRt.pivot     = new Vector2(1f, 0.5f);
-        sendRt.sizeDelta = new Vector2(SEND_W, -6f);
-        sendRt.anchoredPosition = new Vector2(-PAD, 0f);
-        var sendImg = sendGo.AddComponent<Image>(); sendImg.color = AccentGold;
-        var sendBtn = sendGo.AddComponent<Button>(); sendBtn.targetGraphic = sendImg;
-        ApplyColors(sendBtn, AccentGold, AccentGoldH, AccentGoldP);
-        sendBtn.onClick.AddListener(OnSendClicked);
-
-        var sendLbl = MakeLabel(MakeChild(sendGo, "Lbl"), "Envoyer", 8.5f, new Color(0.10f, 0.07f, 0.03f, 1f));
-        Stretch(RT(sendLbl.gameObject));
-
-        AppendChat("Bienvenue dans le hub Oracle !", AccentGold);
-    }
-
-    void OnSendClicked() => SubmitChat(_chatInput != null ? _chatInput.text : string.Empty);
-
-    void SubmitChat(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return;
-        string msg = text.Trim();
-        if (_chatInput != null) _chatInput.text = string.Empty;
-        AppendChat($"<b>Vous</b> : {msg}", TextWhite);
-
-        // Afficher la bulle au-dessus du personnage
-        FindObjectOfType<HubChatBubble>()?.ShowMessage(msg);
-    }
+    //
+    // L'ancien BuildChatPanel/SubmitChat/ScrollToBottom a été retiré : le panneau
+    // chat du Hub est maintenant le ChatUI Floating instancié par HubChatBootstrap.
+    // AppendChat reste exposé en thin-wrapper pour les ~13 callsites qui l'utilisent
+    // comme bus de notifications — on les redirige vers ChatSystem.EmitSystem
+    // (canal Système) plutôt que de toucher chaque callsite.
 
     void AppendChat(string text, Color color)
     {
-        if (_chatContent == null) return;
-
-        if (_chatMessages.Count >= maxMessages)
-        {
-            Destroy(_chatMessages[0]);
-            _chatMessages.RemoveAt(0);
-        }
-
-        var go  = MakeChild(_chatContent.gameObject, "Msg");
-        var tmp = go.AddComponent<TextMeshProUGUI>();
-        tmp.text               = text;
-        tmp.fontSize           = 11f;
-        tmp.color              = color;
-        tmp.enableWordWrapping = true;
-        tmp.raycastTarget      = false;
-        OracleUIImportantFont.Apply(tmp);
-
-        var le = go.AddComponent<LayoutElement>();
-        le.flexibleWidth = 1f;
-
-        _chatMessages.Add(go);
-        StartCoroutine(ScrollToBottom());
-    }
-
-    IEnumerator ScrollToBottom()
-    {
-        yield return null;
-        Canvas.ForceUpdateCanvases();
-        if (_chatScroll != null)
-            _chatScroll.verticalNormalizedPosition = 0f;
+        if (string.IsNullOrEmpty(text)) return;
+        // La couleur n'est pas préservée : le canal Système a déjà sa propre teinte.
+        // Le texte conserve ses tags TMP éventuels (<b>, <i>, etc.) car ChatUI le rend tel quel.
+        ChatSystem.Instance?.EmitSystem(text);
     }
 
     // ════════════════════════════════════════════════════════════════════
@@ -402,7 +253,7 @@ public class HubHUD : MonoBehaviour
 
         MakeNavBtn(bar, "Profil",     BTN_W, BTN_H, false, OpenProfileModal);
         MakeNavBtn(bar, "Classement", BTN_W, BTN_H, false,
-            () => AppendChat("Classement — bientôt disponible.", TextGray));
+            () => LeaderboardUI.Show());
         MakeNavBtn(bar, "Boutique",   BTN_W, BTN_H, false,
             () => AppendChat("Boutique — bientôt disponible.", TextGray));
         MakeNavBtn(bar, "Paramètres", BTN_W, BTN_H, false,
